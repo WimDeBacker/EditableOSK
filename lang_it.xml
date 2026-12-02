@@ -202,7 +202,7 @@
   <String key="tip: Hold to edit"                value="Tenere premuto un tasto per un momento per aprirne l’editor. Una pressione breve digita semplicemente il tasto, così l’editor non si apre per errore." />
   <String key="tip: Always on top"               value="Mantenere la tastiera sopra tutte le altre finestre." />
   <String key="tip: Hide title bar"              value="Nascondere la barra del titolo di Windows per una tastiera mobile più essenziale." />
-  <String key="tip: Toolbar theme"               value="Colori della barra degli strumenti sopra la tastiera: scuro, chiaro o uguale a Windows." />
+  <String key="tip: Theme"               value="Chiaro o scuro per la barra degli strumenti e le finestre delle impostazioni, o come Windows. I colori dei tasti si scelgono in Aspetto." />
   <String key="tip: Background"                  value="Colore della finestra della tastiera dietro i tasti. Fare clic per scegliere." />
   <String key="tip: Save settings"               value="Applica le modifiche e salva il file di layout." />
   <String key="tip: Save settings as"            value="Applica le modifiche e salva il file di layout con un nuovo nome." />
@@ -305,12 +305,12 @@
   <String key="wp: nothing to export"            value="L’esportazione sarà disponibile dopo che sono state apprese delle parole." />
   <String key="wp: no candidates"                value="Ancora nessun candidato." />
   <String key="wp: learning off hint"            value="I candidati vengono raccolti finché «Ricorda le parole digitate» è attivo." />
-  <String key="wp: immediate"                    value="Aggiungi e Scarta hanno effetto subito; Annulla non li annulla." />
+  <String key="wp: immediate"                    value="Promuovi e Scarta hanno effetto subito; Annulla non li annulla." />
   <String key="wp: (not found)"                  value="(non trovato)" />
   <String key="warn: database not found"         value="Il file di database «{0}» non è stato trovato. Resta selezionato finché non ne viene scelto un altro." />
   <String key="Show timing animation"            value="Mostra l’animazione dell’&amp;avanzamento" />
   <String key="tip: Show timing animation"       value="Mostra un’animazione di riempimento sui tasti mentre il conto alla rovescia dei tasti lenti o del clic con permanenza è in corso. Deselezionare se l’animazione distrae." />
-  <String key="Toolbar theme"                    value="Tema della barra degli &amp;strumenti" />
+  <String key="Theme"                    value="T&amp;ema" />
   <String key="Dark"                             value="Scuro" />
   <String key="Light"                            value="Chiaro" />
   <String key="System default"                   value="Predefinito di sistema" />
@@ -376,7 +376,7 @@
   <String key="wiz: Preview"                     value="Anteprima" />
   <String key="wiz: Language"                    value="Lingua della tastiera" />
   <String key="Info"                             value="I&amp;nfo" />
-  <String key="Export as text…"                  value="Come testo…" />
+  <String key="Export as text…"                  value="Esporta TXT…" />
   <String key="tip: Export as text"              value="Salva i tasti di questa tastiera come semplice file di testo: una riga per fila, una parola per tasto. Si può modificare a mano e incollare nella procedura guidata Nuova tastiera. Colori, gruppi e impostazioni non ne fanno parte." />
   <String key="info: language hint"              value="Questi testi sono nella lingua della tastiera (Generale › Lingua della tastiera). Scegliere lì un’altra lingua per scrivere i testi anche in quella lingua." />
   <String key="Reset"                            value="Ripristina" />
@@ -392,6 +392,14 @@
   <String key="reset: button"                    value="Ripristina e riavvia" />
   <String key="reset: failed msg"                value="Questi file non si sono potuti eliminare (forse sono in uso):&#10;{0}&#10;&#10;Il programma non è stato riavviato." />
   <String key="reset: restart failed msg"        value="Le impostazioni sono state eliminate, ma il programma non è riuscito a riavviarsi. Ora si chiude; riavviarlo manualmente." />
+  <String key="tab: Language" value="Lingua" />
+  <String key="tab: Display" value="Aspetto" />
+  <String key="Automatic capitals and spaces" value="Maiuscole e spazi automatici" />
+  <String key="tip: Automatic capitals and spaces" value="Una maiuscola all’inizio della frase, uno spazio dopo . , ; : ! ? e le regole di scrittura della lingua (numeri, abbreviazioni, apostrofi, spazi francesi). Disattivarli se si preferisce che la tastiera scriva esattamente ciò che si preme." />
+  <String key="wp: Space after a word" value="Spazio dopo una parola scelta" />
+  <String key="wp: tip space after word" value="Digita uno spazio dopo una parola scelta con i tasti di previsione. Indipendente dalle maiuscole e dagli spazi automatici. Disattivarlo per digitare lo spazio da soli." />
+  <String key="French spaces"                  value="Spazi francesi prima di ; : ! ? e dentro « »" />
+  <String key="tip: French spaces"               value="Tipografia francese: uno spazio non separabile viene digitato prima di : e dentro « », e uno stretto prima di ; ! ? (non in fr-CA, dove solo i due punti ne hanno uno, né in fr-CH). Disattivarlo per digitare senza. Solo per una tastiera francese." />
   <String key="Title"                            value="Titolo" />
   <String key="Description"                      value="Descrizione" />
   <String key="tip: Keyboard title"              value="Il nome di questa tastiera nella lingua scelta sopra. L’elenco delle tastiere lo mostra. Vuoto: la tastiera non ha nome." />
@@ -507,7 +515,7 @@
   <String key="wp: tip database"                 value="Scegliere il database delle parole per questa tastiera." />
   <String key="wp: tip export"                   value="Esporta le parole apprese in un’altra posizione (backup o trasferimento su un altro PC)." />
   <String key="wp: Candidates"                   value="Candidati" />
-  <String key="wp: Promote"                      value="Aggiungi" />
+  <String key="wp: Promote"                      value="Promuovi" />
   <String key="wp: Reject"                       value="Scarta" />
   <String key="wp: tip candidates"               value="Parole sconosciute incontrate durante la digitazione, non ancora aggiunte all’elenco delle parole. Una parola viene aggiunta automaticamente quando è stata digitata più di due volte." />
   <String key="wp: tip promote"                  value="Aggiunge subito il candidato selezionato all’elenco delle parole, senza aspettare che venga digitato di nuovo." />

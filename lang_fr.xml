@@ -202,7 +202,7 @@
   <String key="tip: Hold to edit"                value="Maintenez une touche un instant pour ouvrir son éditeur. Un appui bref saisit simplement la touche, pour que l’éditeur ne s’ouvre pas par erreur." />
   <String key="tip: Always on top"               value="Garder le clavier au-dessus de toutes les autres fenêtres." />
   <String key="tip: Hide title bar"              value="Masquer la barre de titre de Windows pour un clavier flottant plus épuré." />
-  <String key="tip: Toolbar theme"               value="Couleurs de la barre d’outils au-dessus du clavier : sombre, clair ou identique à Windows." />
+  <String key="tip: Theme"               value="Clair ou sombre pour la barre d’outils et les fenêtres de réglages, ou comme Windows. Les couleurs des touches se choisissent sous Affichage." />
   <String key="tip: Background"                  value="Couleur de la fenêtre du clavier derrière les touches. Cliquez pour choisir." />
   <String key="tip: Save settings"               value="Appliquer les modifications et enregistrer le fichier de disposition." />
   <String key="tip: Save settings as"            value="Appliquer les modifications et enregistrer le fichier de disposition sous un nouveau nom." />
@@ -310,7 +310,7 @@
   <String key="warn: database not found"         value="Le fichier de base de données « {0} » est introuvable. Il reste sélectionné jusqu’à ce qu’un autre soit choisi." />
   <String key="Show timing animation"            value="Afficher l’animation de la &amp;progression" />
   <String key="tip: Show timing animation"       value="Affiche une animation de remplissage sur les touches pendant le décompte des touches lentes ou du clic par survol. Décochez si cette animation vous distrait." />
-  <String key="Toolbar theme"                    value="Thème de la barre d’&amp;outils" />
+  <String key="Theme"                    value="T&amp;hème" />
   <String key="Dark"                             value="Sombre" />
   <String key="Light"                            value="Clair" />
   <String key="System default"                   value="Défaut du système" />
@@ -392,6 +392,14 @@
   <String key="reset: button"                    value="Réinitialiser et redémarrer" />
   <String key="reset: failed msg"                value="Ces fichiers n’ont pas pu être supprimés (ils sont peut-être utilisés) :&#10;{0}&#10;&#10;Le programme n’a pas été redémarré." />
   <String key="reset: restart failed msg"        value="Les paramètres ont été supprimés, mais le programme n’a pas pu se relancer. Il se ferme maintenant ; relancez-le vous-même." />
+  <String key="tab: Language" value="Langue" />
+  <String key="tab: Display" value="Affichage" />
+  <String key="Automatic capitals and spaces" value="Majuscules et espaces automatiques" />
+  <String key="tip: Automatic capitals and spaces" value="Une majuscule en début de phrase, une espace après . , ; : ! ? et les règles de saisie de la langue (nombres, abréviations, apostrophes, espaces françaises). Désactivez-les si vous préférez que le clavier saisisse exactement ce que vous appuyez." />
+  <String key="wp: Space after a word" value="Espace après un mot choisi" />
+  <String key="wp: tip space after word" value="Saisit une espace après un mot choisi avec les touches de prédiction. Indépendant des majuscules et espaces automatiques. Désactivez-le pour saisir l’espace vous-même." />
+  <String key="French spaces"                  value="Espaces françaises avant ; : ! ? et dans « »" />
+  <String key="tip: French spaces"               value="Typographie française : une espace insécable est saisie avant : et à l’intérieur de « », et une espace fine avant ; ! ? (pas en fr-CA, où seul le deux-points en a une, ni en fr-CH). Désactivez-la si vous préférez saisir sans. Uniquement pour un clavier français." />
   <String key="Title"                            value="Titre" />
   <String key="Description"                      value="Description" />
   <String key="tip: Keyboard title"              value="Le nom de ce clavier dans la langue choisie ci-dessus. La liste des claviers l’affiche. Vide : le clavier n’a pas de nom." />

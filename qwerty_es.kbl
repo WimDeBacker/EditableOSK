@@ -64,7 +64,7 @@
       <Name lang="es">Control</Name>
     </Group>
   </Theme>
-  <Layout Language="es" GridRows="7" GridCols="14" GearRow="6" GearCol="13" WindowWidth="1036" WindowHeight="368" HideTitlebar="0" StickyModifiers="0" HoldToEdit="0" AlwaysOnTop="1" SlowKeysMs="0" DwellMs="0" ShowTimingAnimation="1" ToolbarTheme="Dark" WordLearningEnabled="1">
+  <Layout Language="es" GridRows="7" GridCols="14" GearRow="6" GearCol="13" WindowWidth="1036" WindowHeight="368" HideTitlebar="0" StickyModifiers="0" HoldToEdit="0" AlwaysOnTop="1" SlowKeysMs="0" DwellMs="0" ShowTimingAnimation="1" WordLearningEnabled="1">
     <Key Row="0" Col="0" ColSpan="2" GroupId="prediction" Label="Palabra 1" Send="wp:0" />
     <Key Row="0" Col="2" ColSpan="2" GroupId="prediction" Label="Palabra 2" Send="wp:1" />
     <Key Row="0" Col="4" ColSpan="2" GroupId="prediction" Label="Palabra 3" Send="wp:2" />

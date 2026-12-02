@@ -2384,24 +2384,39 @@ namespace OnScreenKeyboard
                 return;
             }
 
-            string send;
-            if (altGr && !string.IsNullOrEmpty(cell.Props.AltGrSend))
-                send = SendKeysHelper.ApplyModifiers(cell.Props.AltGrSend, false, ctrl, false);
-            else if (shift && !string.IsNullOrEmpty(cell.Props.ShiftSend))
-                send = SendKeysHelper.ApplyModifiers(cell.Props.ShiftSend, false, ctrl, alt || altGr);
-            else
-                send = SendKeysHelper.ApplyModifiers(cell.Props.Send, shift, ctrl, alt || altGr);
+            string ComposeSend()
+            {
+                if (altGr && !string.IsNullOrEmpty(cell.Props.AltGrSend))
+                    return SendKeysHelper.ApplyModifiers(cell.Props.AltGrSend, false, ctrl, false);
+                if (shift && !string.IsNullOrEmpty(cell.Props.ShiftSend))
+                    return SendKeysHelper.ApplyModifiers(cell.Props.ShiftSend, false, ctrl, alt || altGr);
+                return SendKeysHelper.ApplyModifiers(cell.Props.Send, shift, ctrl, alt || altGr);
+            }
+            string send = ComposeSend();
+
+            // The rules of the language (todo 5.7): the space after a chosen suggestion goes before punctuation (not before an opening character),
+            // the automatic space after a point is taken back inside an ellipsis, a number or an abbreviation, the French (no-break) space comes
+            // before ; : ! ?, a lone English "i" becomes "I", Dutch IJ. What has to be sent around the key is asked before the key is sent.
+            var prep = KeyPrep.None;
+            if (_predictor != null && !ctrl && !alt && !altGr && !string.IsNullOrEmpty(rawChar))
+            {
+                // Without the Shift the program latched for a capital, the key would type its base character: a point is a point.
+                string unshifted = _predictor.ShiftShouldBeLatched && shift && !string.IsNullOrEmpty(cell.Props.Send) ? cell.Props.Send : null;
+                prep = _predictor.PrepareKey(rawChar, unshifted);
+                if (prep.UseUnshifted)
+                {
+                    UnlatchShift();
+                    shift   = AnyModifier("Shift");
+                    rawChar = cell.Props.Send;
+                    send    = ComposeSend();
+                }
+                if (prep.ForceUpper && rawChar.Length == 1) { rawChar = rawChar.ToUpperInvariant(); send = rawChar; }
+            }
 
             ClearModifiers();
 
-            // For punctuation after a predicted word, the predictor needs to
-            // send {BACKSPACE} BEFORE the punctuation (to remove the trailing
-            // prediction space). We check this condition here and inject the
-            // backspace before sending the punctuation character.
-            bool isPunctuation = rawChar != null && rawChar.Length == 1 &&
-                                 (char.IsPunctuation(rawChar[0]) || char.IsSymbol(rawChar[0]));
-            if (isPunctuation && (_predictor?.LastActionWasPrediction == true))
-                SendKeysHelper.Send("{BACKSPACE}");
+            for (int i = 0; i < prep.Backspaces; i++) SendKeysHelper.Send("{BACKSPACE}");
+            if (prep.Before.Length > 0) SendKeysHelper.Send(prep.Before);
 
             if (!string.IsNullOrEmpty(send)) SendKeysHelper.Send(send);
 
@@ -2412,6 +2427,19 @@ namespace OnScreenKeyboard
         }
 
         // ── Word prediction methods ──────────────────────────────────
+
+        /// <summary>
+        /// Gives the predictor the sentence and spacing rules of the language of the keyboard (<see cref="LanguageRules"/>, todo 5.7), and the
+        /// French spacing of the person (<see cref="UserSettings.FrenchSpacingFor"/>; none for other languages).
+        /// </summary>
+        private void ApplyLanguageRules()
+        {
+            if (_predictor == null) return;
+            _predictor.AutoTypography       = UserSettings.AutoTypography;          // the person's two switches (user.xml)
+            _predictor.SpaceAfterPrediction = UserSettings.SpaceAfterPrediction;
+            _predictor.Rules = LanguageRules.For(_meta?.Language);
+            _predictor.FrenchSpacing = _predictor.Rules.Language == "fr" ? UserSettings.FrenchSpacingFor(_meta.Language) : FrenchSpacing.Off;
+        }
 
         /// <summary>
         /// <summary>
@@ -2439,6 +2467,7 @@ namespace OnScreenKeyboard
         /// </summary>
         private void LoadWordDatabase()
         {
+            ApplyLanguageRules();      // wherever the language of the keyboard can change, the database is chosen again: so are the rules
             string appDir = AppDomain.CurrentDomain.BaseDirectory;
             string path   = null;
 
@@ -3638,6 +3667,14 @@ namespace OnScreenKeyboard
             UpdateFilenameLabel();           // the title may have been changed (or the language of the screens)
             // The scan settings are the user's, not the layout's: saved apart. Scanning itself starts when Edit mode is left.
             if (!dlg.ResultScan.SameAs(UserSettings.Scan)) { UserSettings.SetScan(dlg.ResultScan); UpdateScanning(); }
+            // The French spacing is the person's too (todo 5.7.5); LoadWordDatabase below hands it to the predictor.
+            if (dlg.ResultFrenchSpacingOn is bool frenchOn && (UserSettings.FrenchSpacingFor(_meta.Language) != FrenchSpacing.Off) != frenchOn)
+                UserSettings.SetFrenchSpacing(frenchOn, _meta.Language);
+            // So is the theme; ApplyToolbarTheme below shows it.
+            if (dlg.ResultAppTheme != UserSettings.Theme) UserSettings.SetTheme(dlg.ResultAppTheme);
+            // The two typing switches are the person's too: automatic capitals / spaces / language rules, and the space after a suggestion.
+            if (dlg.ResultAutoTypography != UserSettings.AutoTypography)             UserSettings.SetAutoTypography(dlg.ResultAutoTypography);
+            if (dlg.ResultSpaceAfterPrediction != UserSettings.SpaceAfterPrediction) UserSettings.SetSpaceAfterPrediction(dlg.ResultSpaceAfterPrediction);
             foreach (var b in _buttons.Values) b.Invalidate();   // e.g. the corner labels were switched on or off: nothing else changes, so nothing else would repaint
             ApplyTitlebarState();
             ForceTopMost();  // re-apply always-on-top setting immediately
@@ -3986,14 +4023,14 @@ namespace OnScreenKeyboard
         }
 
         /// <summary>
-        /// Applies the toolbar colour palette selected in <see cref="LayoutMeta.ToolbarTheme"/>.
+        /// Applies the toolbar colour palette of the person's theme (<see cref="UserSettings.Theme"/>).
         /// Updates the toolbar panel background colour, sets the global
         /// <see cref="ToolbarButton.IsLightTheme"/> flag, and re-renders all SVG icon bitmaps
         /// in the correct tint colour before invalidating every toolbar button.
         /// </summary>
         private void ApplyToolbarTheme()
         {
-            bool light = EffectiveLightTheme(_meta.ToolbarTheme);
+            bool light = EffectiveLightTheme(UserSettings.Theme);
             ToolbarButton.IsLightTheme = light;
 
             Color panelBg = light ? Fluent.BgPage : Fluent.DarkBg;
@@ -4138,6 +4175,10 @@ namespace OnScreenKeyboard
             ApplyTitlebarState();
             LoadWordDatabase();
             RebuildAllButtons();
+            // The latched keys were cleared above, the Shift for the capital with them. A keyboard that is opened starts a new sentence (with
+            // its capital); a layout key (a layer: numbers, signs) goes on with the sentence the person is in: only the Shift is put back.
+            if (fromLayoutKey) { if (_predictor.ShiftShouldBeLatched) LatchShiftForSentence(); }
+            else _predictor.OnSentenceStart();
             Size = new Size(_window.WindowWidth, _window.WindowHeight);
             AutoSave();
             WarnIfFontsMissing(_theme, _layout, fromLayoutKey);

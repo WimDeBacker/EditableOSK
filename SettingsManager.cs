@@ -8,11 +8,11 @@ using System.Xml;
 namespace OnScreenKeyboard
 {
     // ══════════════════════════════════════════════════════════════════════
-    // ToolbarTheme — colour palette of the main keyboard toolbar
+    // ToolbarTheme — light or dark: the toolbar and the settings screens
     // ══════════════════════════════════════════════════════════════════════
 
     /// <summary>
-    /// Controls the colour palette of the main keyboard toolbar.
+    /// The person's theme (<see cref="UserSettings.Theme"/>, not part of a layout): the toolbar above the keyboard and the settings screens.
     /// </summary>
     public enum ToolbarTheme
     {
@@ -226,12 +226,6 @@ namespace OnScreenKeyboard
         public string LastFile        { get; set; } = "";
 
         /// <summary>
-        /// Colour palette used by the main toolbar.
-        /// <see cref="ToolbarTheme.System"/> follows the Windows Apps light/dark setting.
-        /// </summary>
-        public ToolbarTheme ToolbarTheme { get; set; } = ToolbarTheme.Dark;
-
-        /// <summary>
         /// Minimum hold duration (ms) before a key press is registered.
         /// Accidental brushes shorter than this threshold are ignored.
         /// 0 = disabled (keys fire immediately on press).
@@ -297,7 +291,6 @@ namespace OnScreenKeyboard
             GearRow         = GearRow,
             GearCol         = GearCol,
             LastFile        = LastFile,
-            ToolbarTheme    = ToolbarTheme,
             SlowKeysMs             = SlowKeysMs,
             DwellMs                = DwellMs,
             ShowTimingAnimation    = ShowTimingAnimation,
@@ -321,7 +314,6 @@ namespace OnScreenKeyboard
             GearRow         = src.GearRow;
             GearCol         = src.GearCol;
             LastFile        = src.LastFile;
-            ToolbarTheme    = src.ToolbarTheme;
             SlowKeysMs          = src.SlowKeysMs;
             DwellMs             = src.DwellMs;
             ShowTimingAnimation = src.ShowTimingAnimation;
@@ -560,7 +552,6 @@ namespace OnScreenKeyboard
             // Written only when switched off: a file without the attribute (every file from before this option) keeps the labels.
             if (!m.ShowCornerLabels) w.WriteAttributeString("ShowCornerLabels", "0");
             w.WriteAttributeString("LastFile",        m.LastFile ?? "");
-            w.WriteAttributeString("ToolbarTheme",    m.ToolbarTheme.ToString());
             if (!string.IsNullOrEmpty(m.WordDatabase))
                 w.WriteAttributeString("WordDatabase", m.WordDatabase);
             w.WriteAttributeString("WordLearningEnabled", m.WordLearningEnabled ? "1" : "0");
@@ -737,8 +728,6 @@ namespace OnScreenKeyboard
             var lNode = layoutNode ?? globalNode;
             meta.Language        = Attr(lNode,"Language","en");
             meta.LastFile        = Attr(lNode,"LastFile","");
-            meta.ToolbarTheme    = Enum.TryParse<ToolbarTheme>(Attr(lNode,"ToolbarTheme",""), out var tbTheme)
-                                   ? tbTheme : ToolbarTheme.Dark;
             // "1" / "0" string comparison — matches how SaveSettings writes these flags.
             meta.StickyModifiers = Attr(lNode,"StickyModifiers","1") == "1";
             meta.HoldToEdit      = Attr(lNode,"HoldToEdit","0")      == "1";

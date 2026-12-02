@@ -150,7 +150,7 @@ namespace OnScreenKeyboard
 
             using var f = KeyboardEditor(backend: FakeBackend(manyCandidates));
             DevGallery.Show(f);
-            f.SectionBarAccess.Select(2, focus: false); Application.DoEvents(); f.PerformLayout();
+            f.SectionBarAccess.Select(4, focus: false); Application.DoEvents(); f.PerformLayout();
             var list = Priv<TouchList>(f, "_lstWPCandidates");
             Assert(list.ItemHeight >= 44, $"Keyboard Editor: candidate rows are at least 44 px tall ({list.ItemHeight})");
             var named = UiGuard.All(f).Where(Touch.IsPointerControl).Where(c => string.IsNullOrWhiteSpace(c.AccessibleName) && string.IsNullOrWhiteSpace(c.Text)).ToList();
@@ -170,7 +170,7 @@ namespace OnScreenKeyboard
                 var theme = new VisualTheme { Opacity = 0.755, BackgroundColor = Color.FromArgb(10, 20, 30), FontName = "Odd Font", FontSize = 17,
                     FontColor = Color.FromArgb(1, 2, 3), KeyColor = Color.FromArgb(4, 5, 6), BorderColor = Color.FromArgb(7, 8, 9), BorderThickness = 3 };
                 var window = new WindowState { WindowWidth = 800, WindowHeight = 300, AlwaysOnTop = false, HideTitlebar = true };
-                var meta = new LayoutMeta { Language = "nl", LastFile = "x.kbl", GearRow = 2, GearCol = 5, ToolbarTheme = ToolbarTheme.Light, StickyModifiers = false, HoldToEdit = true,
+                var meta = new LayoutMeta { Language = "nl", LastFile = "x.kbl", GearRow = 2, GearCol = 5,StickyModifiers = false, HoldToEdit = true,
                     SlowKeysMs = slow, DwellMs = dwell, ShowTimingAnimation = false, ShowCornerLabels = false, WordDatabase = "missing.wfq", WordLearningEnabled = false };
                 using var f = KeyboardEditor(meta, theme: theme, window: window);
                 Assert(f.ApplyForTest(), $"slow {slow} / dwell {dwell}: Apply succeeds");
@@ -201,7 +201,7 @@ namespace OnScreenKeyboard
                 using var f = KeyboardEditor();
                 Priv<TouchChoiceButton>(f, "_cmbToolbarTheme").SelectedIndex = i;
                 f.ApplyForTest();
-                Assert((int)f.ResultMeta.ToolbarTheme == i, $"toolbar theme row {i} is stored as {(ToolbarTheme)i} (explicit, not by index luck)");
+                Assert((int)f.ResultAppTheme == i, $"theme row {i} gives {(ToolbarTheme)i} (explicit, not by index luck)");
             }
             using (var f = KeyboardEditor())
             {
@@ -289,7 +289,7 @@ namespace OnScreenKeyboard
             using (var f = KeyboardEditor())
             {
                 DevGallery.Show(f);
-                f.SectionBarAccess.Select(1, focus: false); Application.DoEvents(); f.PerformLayout();
+                f.SectionBarAccess.Select(3, focus: false); Application.DoEvents(); f.PerformLayout();
                 var off = Priv<TouchRadioButton>(f, "_optTimingOff"); var slow = Priv<TouchRadioButton>(f, "_optSlowKeys");
                 Key(off, Keys.Down);
                 Assert(slow.Checked, "arrow Down on Off selects Slow keys");
@@ -338,7 +338,7 @@ namespace OnScreenKeyboard
                         Priv<TouchChoiceButton>(f, "_cmbLanguage").SelectedIndex = nl;
                         Assert(Lang.CurrentCode == "nl", "the language changes live");
                         Assert(f.Text == Lang.T("Edit Keyboard") && f.Text != "Edit Keyboard", "…and the dialog translates itself (title)");
-                        Assert(Accel.Plain(f.SectionBarAccess.Tabs[0].Text) == "Algemeen" && Accel.Plain(f.SectionBarAccess.Tabs[1].Text) == "Toegankelijkheid", "…and the section titles");
+                        Assert(Accel.Plain(f.SectionBarAccess.Tabs[0].Text) == "Algemeen" && Accel.Plain(f.SectionBarAccess.Tabs[1].Text) == "Taal", "…and the section titles");
                         Assert(Priv<TouchChoiceButton>(f, "_cmbToolbarTheme").Items[0].Text == "Donker", "…and the toolbar theme rows (the old dialog translated them once)");
                         Assert(Priv<TouchChoiceButton>(f, "_cmbWPDatabase").Items[0].Text == "(automatisch)", "…and the '(auto)' database row");
                         Assert(Priv<Label>(f, "_lblImmediateHint").Text.StartsWith("Toevoegen"), "…and the hint labels");
@@ -434,21 +434,21 @@ namespace OnScreenKeyboard
                 }
 
             Section("Keyboard Editor (new) — errors switch to the section that holds them; resources");
-            var holders = new[] { "_cmbLanguage", "_chkStickyMods", "_chkWPLearning" };
+            var holders = new[] { "_cmbLanguage", "_cmbKeyboardLanguage", "_chipBackground", "_chkStickyMods", "_chkWPLearning" };
             for (int s = 0; s < holders.Length; s++)
             {
                 using var f = KeyboardEditor();
                 DevGallery.Show(f);
                 var err = (ErrorProvider)typeof(FluentDialogBase).GetField("_err", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(f);
                 var ctrl = (Control)typeof(KeyboardEditorForm).GetField(holders[s], BindingFlags.NonPublic | BindingFlags.Instance).GetValue(f);
-                f.SectionBarAccess.Select((s + 1) % 3, focus: false);
+                f.SectionBarAccess.Select((s + 1) % holders.Length, focus: false);
                 err.SetError(ctrl, "x");
                 Assert(!f.ApplyForTest() && f.DialogResult != DialogResult.OK, $"section {s + 1}: an error blocks Apply");
                 Assert(f.SectionBarAccess.SelectedIndex == s && f.SectionBarAccess.HasError(s), $"section {s + 1}: the dialog switches to it and marks it");
                 err.SetError(ctrl, "");
                 Assert(f.ApplyForTest() && !f.SectionBarAccess.HasError(s), $"section {s + 1}: once the error is gone Apply works and the mark clears");
             }
-            using (var f = KeyboardEditor()) Assert(f.Text == "Edit Keyboard" && f.SectionBarAccess.Count == 5, "window title and five sections (General, Accessibility, Word prediction, Style, Info)");
+            using (var f = KeyboardEditor()) Assert(f.Text == "Edit Keyboard" && f.SectionBarAccess.Count == 6, "window title and six sections (General, Language, Display, Accessibility, Word prediction, Info)");
 
             // The static event handler is removed when the form is disposed, even when it was never shown.
             var loadedField = typeof(WordDatabase).GetField("Loaded", BindingFlags.NonPublic | BindingFlags.Static);
@@ -472,19 +472,20 @@ namespace OnScreenKeyboard
             bool Same(string what, params Control[] cs) { int lo = cs.Min(RightEdge), hi = cs.Max(RightEdge); Assert(hi - lo <= 1, $"{what}: right edges {string.Join(", ", cs.Select(RightEdge))}"); return hi - lo <= 1; }
 
             GoTo(0);
-            Same("General: Background, Always on top and Hide title bar", Priv<ColorChip>(f, "_chipBackground"), Chk(f, "_chkAlwaysOnTop"), Chk(f, "_chkHideTitlebar"));
             Assert(Priv<TouchChoiceButton>(f, "_cmbLanguage").Width == Priv<TouchChoiceButton>(f, "_cmbToolbarTheme").Width, "General: the two choosers have one width");
             var s1 = Priv<FluentButton>(f, "_btnSaveFile"); var s2 = Priv<FluentButton>(f, "_btnSaveAsFile"); var s3 = Priv<FluentButton>(f, "_btnLoadFile");
             Assert(s1.Width == s2.Width && s2.Width == s3.Width, $"General: Save, Save As and Load have one width ({s1.Width}, {s2.Width}, {s3.Width})");
 
-            GoTo(1);
+            GoTo(2);
+            Same("Display: Background, Always on top, Hide title bar and the corner labels", Priv<ColorChip>(f, "_chipBackground"), Chk(f, "_chkAlwaysOnTop"), Chk(f, "_chkHideTitlebar"), Chk(f, "_chkCornerLabels"));
+
+            GoTo(3);
             var group = (Control)Priv<TouchRadioButton>(f, "_optSlowKeys").Parent.Parent;     // the TouchGroup around the grid
-            Same("Accessibility: Sticky modifiers, Hold to enter edit mode, the timing group and the corner labels",
-                Chk(f, "_chkStickyMods"), Chk(f, "_chkHoldToEdit"), group, Chk(f, "_chkCornerLabels"));
+            Same("Accessibility: Sticky modifiers, Hold to enter edit mode and the timing group", Chk(f, "_chkStickyMods"), Chk(f, "_chkHoldToEdit"), group);
             Same("Accessibility: Off, Slow keys, Dwell click and the animation check box", Priv<TouchRadioButton>(f, "_optTimingOff"), Priv<TouchRadioButton>(f, "_optSlowKeys"), Priv<TouchRadioButton>(f, "_optDwell"), Chk(f, "_chkTimingAnimation"));
             Same("Accessibility: the two steppers", Priv<TouchStepper>(f, "_stpSlowKeys"), Priv<TouchStepper>(f, "_stpDwell"));
 
-            GoTo(2);
+            GoTo(4);
             Same("Word prediction: Remember typed words, the database chooser and Export", Chk(f, "_chkWPLearning"), Priv<TouchChoiceButton>(f, "_cmbWPDatabase"), Priv<FluentButton>(f, "_btnWPExport"), Priv<FluentButton>(f, "_btnWPImport"));
             Same("Word prediction: the candidate list and Reject", Priv<Panel>(f, "_candidateFrame"), Priv<FluentButton>(f, "_btnWPReject"));
             var pro = Priv<FluentButton>(f, "_btnWPPromote"); var rej = Priv<FluentButton>(f, "_btnWPReject");

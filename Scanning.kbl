@@ -57,7 +57,7 @@
       <Name lang="nl">Woordvoorspelling</Name>
     </Group>
   </Theme>
-  <Layout Language="nl" GridRows="7" GridCols="7" GearRow="6" GearCol="6" WindowWidth="1096" WindowHeight="380" HideTitlebar="0" StickyModifiers="1" HoldToEdit="0" AlwaysOnTop="1" SlowKeysMs="0" DwellMs="0" ShowTimingAnimation="1" LastFile="" ToolbarTheme="Dark" WordLearningEnabled="1">
+  <Layout Language="nl" GridRows="7" GridCols="7" GearRow="6" GearCol="6" WindowWidth="1096" WindowHeight="380" HideTitlebar="0" StickyModifiers="1" HoldToEdit="0" AlwaysOnTop="1" SlowKeysMs="0" DwellMs="0" ShowTimingAnimation="1" LastFile="" WordLearningEnabled="1">
     <Key Row="0" Col="0" RowSpan="1" ColSpan="1" GroupId="standard" Label="woord 1" Send="wp:0" ShiftLabel="" ShiftSend="" AltGrLabel="" AltGrSend="" FontName="" FontSize="0" FontColor="" KeyColor="" BorderColor="" BorderThickness="-1" />
     <Key Row="1" Col="0" RowSpan="1" ColSpan="1" GroupId="controls" Label="Spatie" Send=" " ShiftLabel="" ShiftSend="" AltGrLabel="" AltGrSend="" FontName="" FontSize="0" FontColor="" KeyColor="" BorderColor="" BorderThickness="-1" />
     <Key Row="1" Col="1" RowSpan="1" ColSpan="1" GroupId="vowels" Label="e" Send="e" ShiftLabel="E" ShiftSend="E" AltGrLabel="" AltGrSend="" FontName="" FontSize="0" FontColor="" KeyColor="" BorderColor="" BorderThickness="-1" />

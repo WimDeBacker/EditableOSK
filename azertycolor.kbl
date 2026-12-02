@@ -57,7 +57,7 @@
       <Name lang="es">Control</Name>
     </Group>
   </Theme>
-  <Layout Language="nl" GridRows="6" GridCols="18" GearRow="5" GearCol="17" WindowWidth="1063" WindowHeight="375" HideTitlebar="0" StickyModifiers="0" HoldToEdit="0" AlwaysOnTop="1" SlowKeysMs="0" DwellMs="0" ShowTimingAnimation="1" ShowCornerLabels="0" LastFile="C:\dev\EditableOSK\azertycolor.kbl" ToolbarTheme="Light" WordLearningEnabled="1">
+  <Layout Language="nl" GridRows="6" GridCols="18" GearRow="5" GearCol="17" WindowWidth="1063" WindowHeight="375" HideTitlebar="0" StickyModifiers="0" HoldToEdit="0" AlwaysOnTop="1" SlowKeysMs="0" DwellMs="0" ShowTimingAnimation="1" ShowCornerLabels="0" LastFile="C:\dev\EditableOSK\azertycolor.kbl" WordLearningEnabled="1">
     <Key Row="0" Col="0" RowSpan="1" ColSpan="2" GroupId="prediction" Label="Woord 1" Send="wp:0" ShiftLabel="" ShiftSend="" AltGrLabel="" AltGrSend="" FontName="" FontSize="0" FontColor="" KeyColor="" BorderColor="" BorderThickness="-1" />
     <Key Row="0" Col="2" RowSpan="1" ColSpan="2" GroupId="prediction" Label="Woord 2" Send="wp:1" ShiftLabel="" ShiftSend="" AltGrLabel="" AltGrSend="" FontName="" FontSize="0" FontColor="" KeyColor="" BorderColor="" BorderThickness="-1" />
     <Key Row="0" Col="4" RowSpan="1" ColSpan="2" GroupId="prediction" Label="Woord 2" Send="wp:2" ShiftLabel="" ShiftSend="" AltGrLabel="" AltGrSend="" FontName="" FontSize="0" FontColor="" KeyColor="" BorderColor="" BorderThickness="-1" />

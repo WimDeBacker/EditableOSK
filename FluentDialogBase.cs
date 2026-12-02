@@ -174,7 +174,7 @@ namespace OnScreenKeyboard
         {
             foreach (var (ctrl, getText) in _transLabels)   ctrl.Text = getText();
             foreach (var (ctrl, getText) in _transTexts)    ctrl.Text = getText();
-            foreach (var (ctrl, getTip)  in _transTooltips) _tip.SetToolTip(ctrl, getTip());
+            foreach (var (ctrl, getTip)  in _transTooltips) _tip.SetToolTip(ctrl, WrapTip(getTip()));
             Sections?.RefreshTitles();
             if (_accelReady) RefreshAccelerators();          // the letters depend on the words
             Invalidate(true);
@@ -301,8 +301,30 @@ namespace OnScreenKeyboard
         /// </summary>
         protected void SetTip(Control ctrl, Func<string> getTip)
         {
-            _tip.SetToolTip(ctrl, getTip());
+            _tip.SetToolTip(ctrl, WrapTip(getTip()));
             _transTooltips.Add((ctrl, getTip));
+        }
+
+        /// <summary>
+        /// A tooltip does not wrap by itself: a long text becomes one very wide line that runs off the screen. Breaks it at spaces into the
+        /// fewest lines of at most about 100 characters, as equal in length as possible (a text of 215 characters gives two of about 108).
+        /// </summary>
+        internal static string WrapTip(string text)
+        {
+            const int Max = 100;
+            if (string.IsNullOrEmpty(text) || text.Length <= Max || text.Contains('\n')) return text;
+            int lines  = (text.Length + Max - 1) / Max;
+            int target = (text.Length + lines - 1) / lines;
+            var sb = new System.Text.StringBuilder();
+            int lineLen = 0;
+            foreach (string word in text.Split(' '))
+            {
+                // Start a new line when adding the word would carry the line further past the target than leaving it short would.
+                if (lineLen > 0 && lineLen + 1 + word.Length - target > target - lineLen) { sb.Append('\n'); lineLen = 0; }
+                else if (lineLen > 0) { sb.Append(' '); lineLen++; }
+                sb.Append(word); lineLen += word.Length;
+            }
+            return sb.ToString();
         }
 
         /// <summary>Parses a hex colour string; returns <paramref name="fallback"/> on failure.</summary>

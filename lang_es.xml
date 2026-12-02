@@ -202,7 +202,7 @@
   <String key="tip: Hold to edit"                value="Mantenga pulsada una tecla un momento para abrir su editor. Una pulsación breve escribe la tecla sin más, para que el editor no se abra por error." />
   <String key="tip: Always on top"               value="Mantener el teclado por encima de todas las demás ventanas." />
   <String key="tip: Hide title bar"              value="Ocultar la barra de título de Windows para un teclado flotante más limpio." />
-  <String key="tip: Toolbar theme"               value="Colores de la barra de herramientas situada sobre el teclado: oscuro, claro o igual que Windows." />
+  <String key="tip: Theme"               value="Claro u oscuro para la barra de herramientas y las ventanas de ajustes, o como Windows. Los colores de las teclas se eligen en Apariencia." />
   <String key="tip: Background"                  value="Color de la ventana del teclado detrás de las teclas. Haga clic para elegir." />
   <String key="tip: Save settings"               value="Aplicar los cambios y guardar el archivo de distribución." />
   <String key="tip: Save settings as"            value="Aplicar los cambios y guardar el archivo de distribución con un nombre nuevo." />
@@ -310,7 +310,7 @@
   <String key="warn: database not found"         value="No se encontró el archivo de base de datos «{0}». Sigue seleccionado hasta que se elija otro." />
   <String key="Show timing animation"            value="Mostrar la animación del &amp;progreso" />
   <String key="tip: Show timing animation"       value="Muestra una animación de relleno en las teclas mientras cuenta atrás el tiempo de las teclas lentas o del clic por permanencia. Desmárquelo si la animación le distrae." />
-  <String key="Toolbar theme"                    value="Tema de la barra de &amp;herramientas" />
+  <String key="Theme"                    value="T&amp;ema" />
   <String key="Dark"                             value="Oscuro" />
   <String key="Light"                            value="Claro" />
   <String key="System default"                   value="Predeterminado del sistema" />
@@ -392,6 +392,14 @@
   <String key="reset: button"                    value="Restablecer y reiniciar" />
   <String key="reset: failed msg"                value="No se pudieron eliminar estos archivos (quizá estén en uso):&#10;{0}&#10;&#10;El programa no se ha reiniciado." />
   <String key="reset: restart failed msg"        value="Se ha eliminado la configuración, pero el programa no pudo iniciarse de nuevo. Se cierra ahora; inícielo usted mismo." />
+  <String key="tab: Language" value="Idioma" />
+  <String key="tab: Display" value="Apariencia" />
+  <String key="Automatic capitals and spaces" value="Mayúsculas y espacios automáticos" />
+  <String key="tip: Automatic capitals and spaces" value="Una mayúscula al comenzar la frase, un espacio después de . , ; : ! ? y las reglas de escritura del idioma (números, abreviaturas, apóstrofos, espacios franceses). Desactívelos si prefiere que el teclado escriba exactamente lo que pulsa." />
+  <String key="wp: Space after a word" value="Espacio tras una palabra elegida" />
+  <String key="wp: tip space after word" value="Escribe un espacio tras una palabra elegida con las teclas de predicción. Independiente de las mayúsculas y espacios automáticos. Desactívelo para escribir el espacio usted mismo." />
+  <String key="French spaces"                  value="Espacios franceses antes de ; : ! ? y dentro de « »" />
+  <String key="tip: French spaces"               value="Tipografía francesa: se escribe un espacio de no separación antes de : y dentro de « », y uno estrecho antes de ; ! ? (no en fr-CA, donde solo los dos puntos lo llevan, ni en fr-CH). Desactívelo si prefiere escribir sin él. Solo para un teclado francés." />
   <String key="Title"                            value="Título" />
   <String key="Description"                      value="Descripción" />
   <String key="tip: Keyboard title"              value="El nombre de este teclado en el idioma elegido arriba. La lista de teclados lo muestra. Vacío: el teclado no tiene nombre." />

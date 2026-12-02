@@ -70,6 +70,7 @@ namespace OnScreenKeyboard
             Step(T_LayoutLaunch);
             Step(T_UserData);
             Step(T_ProgramReset);
+            Step(T_LanguageRules);
             Step(T_FirstRun);
             Step(T_Scanning);
             Step(T_RememberSection);
@@ -5111,8 +5112,9 @@ namespace OnScreenKeyboard
                 using var d = KeyboardEditor();
                 DevGallery.Show(d);
                 d.Activate(); Application.DoEvents();
+                d.SectionBarAccess.Select(2, focus: false); Application.DoEvents(); d.PerformLayout();      // Display holds the transparency
                 var acc = d.RefreshAccelerators();
-                var op = acc.First(e => e.Control is AccelLabel al && al.Targets.Count > 0 && al.Targets[0].Controls.OfType<TouchStepper>().Any());
+                var op =acc.First(e => e.Control is AccelLabel al && al.Targets.Count > 0 && al.Targets[0].Controls.OfType<TouchStepper>().Any());
                 char letter = op.Letter;
                 var pdc = typeof(Control).GetMethod("ProcessDialogChar", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
                 bool r = (bool)pdc.Invoke(ActiveLeaf(d), new object[] { char.ToLower(letter) });
@@ -5210,7 +5212,7 @@ namespace OnScreenKeyboard
                     using (var kb = KeyboardEditor())
                     {
                         var all = kb.RefreshAccelerators();
-                        foreach (string key in new[] { "Interface language", "Keyboard language", "Toolbar theme", "Opacity", "Background", "Always on top", "Hide title bar", "Save", "Load…",
+                        foreach (string key in new[] { "Interface language", "Keyboard language", "Theme", "Opacity", "Background", "Always on top", "Hide title bar", "Save", "Load…",
                                                        "Sticky modifiers", "Hold to edit", "kbd: Off", "Slow keys", "Dwell click", "Show timing animation",
                                                        "kbd: Timing aid", "wp: Remember typed words", "wp: Database", "wp: Export…", "wp: Candidates",
                                                        "wp: Promote", "wp: Reject", "General", "Accessibility", "wp: Word prediction", "Apply", "Cancel" })

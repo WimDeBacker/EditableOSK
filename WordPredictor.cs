@@ -69,6 +69,25 @@ namespace OnScreenKeyboard
     }
 
     /// <summary>
+    /// What the caller has to do around a key the rules of the language (todo 5.7) want handled: first <see cref="Backspaces"/> backspaces
+    /// (a space the program or the person put before, or the letter that is corrected), then <see cref="Before"/> (text that comes before the key,
+    /// such as the French narrow no-break space), then the key itself. <see cref="UseUnshifted"/>: send the key as if the Shift the program
+    /// latched for a capital was not there (a point typed again after a point is a point, not the Shift character of that key).
+    /// <see cref="ForceUpper"/>: send the capital of a letter (the J of Dutch IJ).
+    /// </summary>
+    public readonly struct KeyPrep
+    {
+        public int    Backspaces   { get; }
+        public string Before       { get; }
+        public bool   UseUnshifted { get; }
+        public bool   ForceUpper   { get; }
+        public KeyPrep(int backspaces, string before, bool useUnshifted, bool forceUpper)
+        { Backspaces = backspaces; Before = before ?? ""; UseUnshifted = useUnshifted; ForceUpper = forceUpper; }
+        public static KeyPrep None => new KeyPrep(0, "", false, false);
+        public bool IsNone => Backspaces == 0 && Before.Length == 0 && !UseUnshifted && !ForceUpper;
+    }
+
+    /// <summary>
     /// Tracks typing state and generates word predictions after every keystroke.
     /// <para>
     /// The predictor acts like a small state machine. As keys are sent it
@@ -135,6 +154,36 @@ namespace OnScreenKeyboard
         // ordinary words.
         private bool     _pendingWordIsSentenceStart = false;
 
+        // ── State for the rules of the language (todo 5.7) ───────────
+
+        // Everything typed since the last space / Enter / mark: letters, digits and the points, commas and colons that sit inside it ("3,5",
+        // "o.a", "www.site"). The marks .,: that end it are looked at with it (is it an abbreviation, a number, an address).
+        private string _token = "";
+
+        // The mark after which the program inserted a space ('\0': none) and the token that stood before it. Valid for the next key only:
+        // when that key shows the mark was inside a number, an ellipsis or an abbreviation, the space is taken away again (PrepareKey).
+        private char   _autoSpaceMark;
+        private string _autoSpaceToken = "";
+
+        // The last key was a space typed by the person (French: it is replaced by the no-break space before ; : ! ?).
+        private bool   _typedSpace;
+
+        // Nothing has been typed since the start or the last Enter.
+        private bool   _atLineStart = true;
+
+        // The point just typed continues a run of points (an ellipsis): no capital after it.
+        private bool   _ellipsisRun;
+
+        // Dutch: the sentence began with an apostrophe (’s ’t ’k ’n ’m): the capital goes on the word after that short form.
+        private bool   _particlePending;
+
+        // True from a sentence boundary until the first letter, prediction or opening character. Unlike _atSentenceStart it survives
+        // the person switching Shift off by hand (needed to type the apostrophe on the keyboard), so ’s Avonds still gets its capital.
+        private bool   _sentenceJustBegan;
+
+        // English: the lone "i" being typed is to become "I" when the word ends.
+        private bool   _fixLoneI;
+
         // Fixed-size array for prediction slots (maximum 10).
         // The actual number of slots in use is _slotCount.
         // Unused tail slots are kept as empty strings so array bounds
@@ -166,6 +215,34 @@ namespace OnScreenKeyboard
         /// after sentence-ending punctuation like '.' '!' '?').
         /// </summary>
         public event Action<string> InjectSend;
+
+        // ── The language of the keyboard ──────────────────────────────
+
+        /// <summary>The sentence and spacing rules of the language of the keyboard (set by the keyboard when a layout is loaded).</summary>
+        internal LanguageRules Rules { get; set; } = LanguageRules.None;
+
+        /// <summary>The French space before ; : ! ? and inside « » that is in use (Off for every language but French).</summary>
+        internal FrenchSpacing FrenchSpacing { get; set; } = FrenchSpacing.Off;
+
+        private bool _autoTypography = true;
+
+        /// <summary>
+        /// The person's choice (<see cref="UserSettings.AutoTypography"/>): the capital at the start of a sentence, the space after . , ; : ! ? …
+        /// and the rules of the language. Off, the predictor only follows what is typed. Switching it off releases a Shift it had latched.
+        /// </summary>
+        internal bool AutoTypography
+        {
+            get => _autoTypography;
+            set
+            {
+                if (_autoTypography == value) return;
+                _autoTypography = value;
+                if (!value) { CancelSentenceStart(); _sentenceJustBegan = false; _particlePending = false; _fixLoneI = false; _autoSpaceMark = '\0'; }
+            }
+        }
+
+        /// <summary>The person's choice (<see cref="UserSettings.SpaceAfterPrediction"/>): a space follows a word chosen from the prediction keys. Independent of <see cref="AutoTypography"/>.</summary>
+        internal bool SpaceAfterPrediction { get; set; } = true;
 
         // ── Read-only state ───────────────────────────────────────────
 
@@ -238,6 +315,8 @@ namespace OnScreenKeyboard
         /// </summary>
         public void OnSentenceStart()
         {
+            _atLineStart = true;
+            _token = "";
             SetSentenceStart();
             RefreshPredictions();
         }
@@ -270,6 +349,12 @@ namespace OnScreenKeyboard
         {
             if (string.IsNullOrEmpty(send)) return;
 
+            // What was true before this key lasts for this key only.
+            _autoSpaceMark = '\0'; _autoSpaceToken = "";
+            bool ellipsisRun = _ellipsisRun; _ellipsisRun = false;
+            bool lineStart   = _atLineStart; _atLineStart = false;
+            _typedSpace = false;
+
             // ── Single plain character ────────────────────────────────
             // IsPlainText returns true for normal printable characters as
             // opposed to special SendKeys tokens like {ENTER}.
@@ -285,29 +370,96 @@ namespace OnScreenKeyboard
                 {
                     // KeyboardForm already emits a backspace to delete the
                     // trailing space that was inserted after the last prediction
-                    // BEFORE it calls OnKeySent for punctuation.  We must NOT
-                    // inject another backspace here — just clear the flag.
+                    // BEFORE it calls OnKeySent for punctuation (it asks PrepareKey).
+                    // We must NOT inject another backspace here — just clear the flag.
                     _lastActionWasPrediction = false;
 
                     // If the user was in the middle of typing a word and then
                     // pressed punctuation, finish that word first.
-                    if (_wordBuffer.Length > 0) CompleteWord(_wordBuffer);
-                    _wordBuffer = "";
+                    bool hadWord = _wordBuffer.Length > 0;
+                    FinishTypedWord();
+
+                    // An opening character (« „ “ ‘ ¿ ¡ ( [ {): the word follows without a space, and it neither ends nor starts a sentence.
+                    if (LanguageRules.IsOpening(c)) { OnOpeningChar(c); return; }
+
+                    // Dutch: a sentence that begins with ’s ’t ’k ’n ’m — the capital is for the word after it (’s Avonds).
+                    if (_autoTypography && LanguageRules.IsApostrophe(c) && Rules.Language == "nl" && !hadWord && _sentenceJustBegan && !_sentenceFirstWordDone)
+                    {
+                        _sentenceJustBegan = false;
+                        _particlePending = true;
+                        _shiftLatched    = false;
+                        _token           = "";
+                        RefreshPredictions();
+                        return;
+                    }
+
+                    // Spanish dialogue: the dash at the start of a line opens the speech, the capital is for its first word.
+                    if (c == '—' && Rules.Language == "es" && lineStart && _atSentenceStart && !_sentenceFirstWordDone)
+                    {
+                        OnOpeningChar(c);
+                        return;
+                    }
+
+                    // The characters of an address that are not sentence marks: "@" and "/" belong to the token.
+                    if (c == '@' || c == '/')
+                    {
+                        _token += c;
+                        _nextWordUpper = false;
+                        RefreshPredictions();
+                        return;
+                    }
+
+                    string tokenAtMark = _token;      // after a chosen suggestion it is that word (OnWPClick)
+
+                    // The point in a web or e-mail address ("www.site.nl", "name@site.com") is part of it: no space, no capital.
+                    if (c == '.' && LanguageRules.IsWebOrMailAddress(tokenAtMark))
+                    {
+                        _token = tokenAtMark + ".";
+                        _nextWordUpper = false;
+                        RefreshPredictions();
+                        return;
+                    }
 
                     // Auto-space: add a space after these punctuation marks so
                     // the next word can start immediately without a manual space.
-                    bool addSpace = c == '.' || c == '!' || c == '?' ||
-                                    c == ',' || c == ';' || c == ':';
+                    bool addSpace = _autoTypography &&
+                                    (c == '.' || c == '!' || c == '?' ||
+                                     c == ',' || c == ';' || c == ':' || c == '…');
                     if (addSpace)
                         InjectSend?.Invoke(" ");
 
+                    // A point after a known abbreviation ("bv.", "o.a.") or the second and later point of an ellipsis does not end the sentence.
+                    bool abbreviation = c == '.' && Rules.IsAbbreviation(tokenAtMark + ".");
+                    bool ellipsis     = c == '.' && ellipsisRun;
+
                     // Sentence-ending marks reset capitalisation; other marks do not.
-                    if (c == '.' || c == '!' || c == '?')
+                    if ((c == '.' && !abbreviation && !ellipsis) || c == '!' || c == '?')
                         SetSentenceStart();
                     else
+                    {
                         _nextWordUpper = false; // mid-sentence punctuation — stay lower-case
+                        if (c == '.' && (abbreviation || ellipsis)) { _atSentenceStart = false; _sentenceFirstWordDone = false; }
+                    }
+
+                    // A mark that may sit inside a number, an abbreviation or an ellipsis: the space just inserted is taken away again if the
+                    // next key shows it did (PrepareKey).
+                    if (addSpace && (c == '.' || c == ',' || c == ':'))
+                    {
+                        _autoSpaceMark  = c;
+                        _autoSpaceToken = tokenAtMark;
+                    }
+                    _token = "";
 
                     RefreshPredictions();
+                    return;
+                }
+
+                // ── A digit is part of the token (numbers, "12.03.2026") but not of the word being predicted ──
+                if (char.IsDigit(c))
+                {
+                    if (_lastActionWasPrediction) _token = "";      // after a chosen suggestion and its space a new token begins
+                    _lastActionWasPrediction = false;
+                    _token += c;
                     return;
                 }
 
@@ -315,7 +467,9 @@ namespace OnScreenKeyboard
                 // These are all word-building characters; add them to the buffer.
                 if (char.IsLetter(c) || c == '\'' || c == '-')
                 {
+                    if (_lastActionWasPrediction) _token = "";      // after a chosen suggestion and its space a new token begins
                     _lastActionWasPrediction = false;
+                    _token += c;
 
                     // Check BEFORE any state changes whether the user pressed Shift
                     // in the middle of a sentence (not at a sentence start).
@@ -326,6 +480,7 @@ namespace OnScreenKeyboard
 
                     if (_wordBuffer.Length == 0)
                     {
+                        _sentenceJustBegan = false;
                         // Capture sentence-start-ness for the word about to begin.
                         // Mirrors the "else if (_nextWordUpper)" branch's condition
                         // below exactly: _atSentenceStart alone is not enough,
@@ -378,8 +533,14 @@ namespace OnScreenKeyboard
             if (send == " " || send == "{TAB}")
             {
                 _lastActionWasPrediction = false;
-                if (_wordBuffer.Length > 0) CompleteWord(_wordBuffer);
-                _wordBuffer = "";
+                _typedSpace = send == " ";
+                _token = "";
+                bool particle = _particlePending && LanguageRules.IsDutchParticle(_wordBuffer);
+                _particlePending = false;
+                FinishTypedWord();
+
+                // Dutch ’s ’t ’k ’n ’m at the start of a sentence: the next word is the first word, with the capital.
+                if (particle) { SetSentenceStart(); RefreshPredictions(); return; }
 
                 // Mark that at least one word of the sentence is done so the
                 // predictor knows the second word should NOT be capitalised.
@@ -395,8 +556,10 @@ namespace OnScreenKeyboard
             if (send == "{ENTER}")
             {
                 _lastActionWasPrediction = false;
-                if (_wordBuffer.Length > 0) CompleteWord(_wordBuffer);
-                _wordBuffer = "";
+                _particlePending = false;
+                _token = "";
+                FinishTypedWord();
+                _atLineStart = true;
                 SetSentenceStart(); // treat each new line as a new sentence
                 RefreshPredictions();
                 return;
@@ -410,6 +573,8 @@ namespace OnScreenKeyboard
             if (send == "{BACKSPACE}")
             {
                 _lastActionWasPrediction = false;
+                _fixLoneI = false;
+                if (_token.Length > 0) _token = _token[..^1];
                 if (_wordBuffer.Length > 0)
                 {
                     // [..^1] is C# range syntax meaning "all but the last character".
@@ -433,6 +598,7 @@ namespace OnScreenKeyboard
             if (WordDatabase.IsElisionToken(withApostrophe))
             {
                 _lastActionWasPrediction = false;
+                _token = withApostrophe;
                 CompleteWord(withApostrophe);
                 if (_nextWordUpper) _sentenceFirstWordDone = true;      // as after a space: the next word is not the first of the sentence
                 RefreshPredictions();
@@ -442,6 +608,7 @@ namespace OnScreenKeyboard
             {
                 _lastActionWasPrediction = false;
                 _wordBuffer = withApostrophe;
+                _token += "'";
                 RefreshPredictions();
                 return true;
             }
@@ -483,18 +650,27 @@ namespace OnScreenKeyboard
             // prediction, then reset all sentence-start and shift flags because
             // the prediction click itself is a neutral, mid-sentence action.
             CompleteWord(toSend);
+            _token                   = toSend;          // a point typed next is looked at with this word (an abbreviation chosen from the list)
+            _autoSpaceMark           = '\0';
+            _typedSpace              = false;
+            _atLineStart             = false;
+            _particlePending         = false;
+            _sentenceJustBegan       = false;
+            _fixLoneI                = false;
             _nextWordUpper           = false;
             _atSentenceStart         = false;
             _shiftLatched            = false;
             _sentenceFirstWordDone   = false;
             // An elided word ("l'") is followed directly by the next word: no space is added, so none has to be taken away before punctuation.
+            // Likewise when the person has switched the space after a suggestion off.
             bool elided = toSend.EndsWith("'", StringComparison.Ordinal);
-            _lastActionWasPrediction = !elided; // caller may need to remove trailing space before punctuation
+            bool noSpace = elided || !SpaceAfterPrediction;
+            _lastActionWasPrediction = !noSpace; // caller may need to remove trailing space before punctuation
             ShiftLatchChanged?.Invoke(false); // tell UI to release the Shift key
 
             RefreshPredictions();
 
-            return new WPClickResult(backspaces, toSend, elided ? "" : " ");
+            return new WPClickResult(backspaces, toSend, noSpace ? "" : " ");
         }
 
         /// <summary>
@@ -525,11 +701,131 @@ namespace OnScreenKeyboard
         /// </summary>
         private void SetSentenceStart()
         {
+            if (!_autoTypography) { CancelSentenceStart(); _sentenceJustBegan = false; return; }     // no automatic capital
             _nextWordUpper           = true;
             _atSentenceStart         = true;  // this is a real sentence boundary
-            _shiftLatched            = true;  // show Shift as active in the UI
+            _sentenceJustBegan       = true;
+            _shiftLatched           = true;  // show Shift as active in the UI
             _sentenceFirstWordDone   = false; // no words typed in the new sentence yet
             ShiftLatchChanged?.Invoke(true);  // tell UI to light up the Shift key
+        }
+
+        // ── The rules of the language (todo 5.7) ─────────────────────────
+
+        /// <summary>Ends the word being typed (English: a lone "i" becomes "I" first).</summary>
+        private void FinishTypedWord()
+        {
+            if (_fixLoneI) { _fixLoneI = false; if (_wordBuffer == "i") _wordBuffer = "I"; }
+            if (_wordBuffer.Length > 0) CompleteWord(_wordBuffer);
+            _wordBuffer = "";
+        }
+
+        /// <summary>
+        /// An opening character was typed (« „ “ ‘ ¿ ¡ ( [ { or the Spanish dialogue dash): the word follows without a space, and the sentence
+        /// state stays as it was: at the start of a sentence the next word still gets its capital ("¿Qué"), inside one it does not.
+        /// </summary>
+        private void OnOpeningChar(char c)
+        {
+            _token = "";
+            if (_autoTypography && c == '«' && FrenchSpacing != FrenchSpacing.Off) InjectSend?.Invoke(LanguageRules.NoBreakSpace.ToString());
+            if (_nextWordUpper && _atSentenceStart && !_sentenceFirstWordDone)
+            {
+                // The key used up the Shift that was latched for the capital: latch it again for the word after the opening character.
+                _shiftLatched = true;
+                ShiftLatchChanged?.Invoke(true);
+            }
+            RefreshPredictions();
+        }
+
+        /// <summary>No capital for the next word after all (an ellipsis, a number, an abbreviation): the sentence did not end.</summary>
+        private void CancelSentenceStart()
+        {
+            _nextWordUpper = false; _atSentenceStart = false; _sentenceFirstWordDone = false;
+            if (_shiftLatched) { _shiftLatched = false; ShiftLatchChanged?.Invoke(false); }
+        }
+
+        private struct Decision
+        {
+            public bool Matched, Cancel, Ellipsis, FixI, ForceUpper, RetractAuto;
+            public int Backspaces;
+            public string Before;
+        }
+
+        /// <summary>
+        /// Asks what has to be done around the key that is about to be sent (<paramref name="sent"/>: what it will type; call it BEFORE sending):
+        /// take the automatic space away again (after a point that turns out to be inside an ellipsis, a number such as 3,5 or 12.03.2026, or an
+        /// abbreviation such as o.a.), put a (no-break) space before a French ; : ! ?, correct a lone English "i", write the J of Dutch IJ as a capital.
+        /// <paramref name="unshifted"/> is what the key types without the Shift the program latched for a capital (null when there is none): when
+        /// only that reading matches, <see cref="KeyPrep.UseUnshifted"/> says the key is to be sent without that Shift. The state of the
+        /// predictor is changed as the answer needs, so the caller must send what it asked for.
+        /// </summary>
+        public KeyPrep PrepareKey(string sent, string unshifted = null)
+        {
+            var d = Evaluate(sent);
+            bool unlatch = false;
+            if (!d.Matched && _shiftLatched && unshifted != null && unshifted != sent)
+            {
+                var d2 = Evaluate(unshifted);
+                if (d2.Matched) { d = d2; unlatch = true; }
+            }
+            else if (d.Matched && d.Cancel && _shiftLatched && unshifted != null && unshifted != sent && sent.Length == 1 && char.IsLetter(sent[0]))
+                unlatch = true;                       // a letter that goes on after the point is not a capital
+
+            if (!d.Matched) return KeyPrep.None;
+            if (d.RetractAuto) { _token = _autoSpaceToken + _autoSpaceMark; _autoSpaceMark = '\0'; _autoSpaceToken = ""; }
+            if (d.Cancel)   CancelSentenceStart();
+            if (d.Ellipsis) _ellipsisRun = true;
+            if (d.FixI)     _fixLoneI = true;
+            return new KeyPrep(d.Backspaces, d.Before ?? "", unlatch, d.ForceUpper);
+        }
+
+        private Decision Evaluate(string key)
+        {
+            var d = new Decision { Before = "" };
+            if (string.IsNullOrEmpty(key)) return d;
+            bool enter = key == "{ENTER}";
+            if (!enter && !(key.Length == 1 && SendKeysHelper.IsPlainText(key))) return d;
+            char c = enter ? '\n' : key[0];
+
+            // English: a lone "i" becomes "I" when its word ends (a space, Enter or a mark; also before the apostrophe of i'm, i'll).
+            if (_autoTypography && Rules.Language == "en" && _wordBuffer == "i" && _token == "i" && (enter || c == ' ' || (char.IsPunctuation(c) && c != '-')))
+            { d.Matched = true; d.FixI = true; d.Backspaces = 1; d.Before = "I"; }
+            if (enter) return d;
+
+            // The space the program put after a mark turns out to be wrong: the mark is inside an ellipsis, a number or an abbreviation.
+            if (_autoSpaceMark != '\0')
+            {
+                char m = _autoSpaceMark; string t = _autoSpaceToken;
+                bool isHttp = t.Equals("http", StringComparison.OrdinalIgnoreCase) || t.Equals("https", StringComparison.OrdinalIgnoreCase);
+                bool retract =
+                    (m == '.' && c == '.')                                                                                  // wait... (an ellipsis)
+                    || (char.IsDigit(c) && (m == '.' || m == ',' || m == ':') && t.Length > 0 && char.IsDigit(t[^1]))      // 3,5   10:30   12.03.2026
+                    || (m == ':' && c == '/' && isHttp)                                                                     // https://
+                    || (m == '.' && char.IsLetter(c) && Rules.ContinuesAbbreviation(t + "." + c));                          // o.a.   e.g.   p.ex.
+                if (retract)
+                {
+                    d.Matched = true; d.RetractAuto = true; d.Cancel = true; d.Backspaces += 1;
+                    d.Ellipsis = m == '.' && c == '.';
+                }
+            }
+
+            bool isMark = char.IsPunctuation(c) || char.IsSymbol(c);
+
+            // The space after a chosen suggestion goes before punctuation (as KeyboardForm always did); not before an opening character.
+            if (!d.RetractAuto && isMark && !LanguageRules.IsOpening(c) && _lastActionWasPrediction) { d.Matched = true; d.Backspaces += 1; }
+
+            // French: a (no-break) space before ; : ! ? and », in place of a space the person typed. Not in "10:30" or "https:".
+            string fs = _autoTypography ? LanguageRules.FrenchSpaceBefore(c, FrenchSpacing) : "";
+            if (fs.Length > 0 && !_atLineStart && !(c == ':' && _token.Length > 0 && (char.IsDigit(_token[^1]) || _token.Equals("http", StringComparison.OrdinalIgnoreCase) || _token.Equals("https", StringComparison.OrdinalIgnoreCase))))
+            {
+                d.Matched = true;
+                if (_typedSpace) d.Backspaces += 1;
+                d.Before += fs;
+            }
+
+            // Dutch IJ: a capital I and then j is IJ (IJsland), not Ij.
+            if (_autoTypography && Rules.Language == "nl" && c == 'j' && _wordBuffer == "I") { d.Matched = true; d.ForceUpper = true; }
+            return d;
         }
 
         /// <summary>
@@ -593,6 +889,11 @@ namespace OnScreenKeyboard
                 // predictions from a previous state do not linger in the UI.
                 for (int i = 0; i < _predictions.Length; i++)
                     _predictions[i] = i < preds.Count ? (preds[i] ?? "") : "";
+
+                // Dutch IJ: a capitalised ij is IJ (IJsland, IJs), not Ij.
+                if (Rules.Language == "nl")
+                    for (int i = 0; i < _predictions.Length; i++)
+                        if (_predictions[i].StartsWith("Ij", StringComparison.Ordinal)) _predictions[i] = "IJ" + _predictions[i].Substring(2);
             }
             catch
             {

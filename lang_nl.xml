@@ -201,7 +201,7 @@
   <String key="tip: Hold to edit"                value="Houd een toets even ingedrukt om de editor te openen. Een korte tik typt de toets gewoon, zodat de editor niet per ongeluk opent." />
   <String key="tip: Always on top"               value="Het toetsenbord boven alle andere vensters houden." />
   <String key="tip: Hide title bar"              value="De Windows-titelbalk verbergen voor een strakker zwevend toetsenbord." />
-  <String key="tip: Toolbar theme"               value="Kleuren van de werkbalk boven het toetsenbord: donker, licht of gelijk aan Windows." />
+  <String key="tip: Theme"               value="Licht of donker voor de werkbalk en de instellingenvensters, of zoals in Windows. De kleuren van de toetsen kies je bij Weergave." />
   <String key="tip: Background"                  value="Kleur van het toetsenbordvenster achter de toetsen. Klik om te kiezen." />
   <String key="tip: Save settings"               value="De wijzigingen toepassen en het lay-outbestand opslaan." />
   <String key="tip: Save settings as"            value="De wijzigingen toepassen en het lay-outbestand onder een nieuwe naam opslaan." />
@@ -308,7 +308,7 @@
   <String key="warn: database not found"         value="Het databasebestand '{0}' is niet gevonden. Het blijft geselecteerd tot een ander wordt gekozen." />
   <String key="Show timing animation"     value="Voo&amp;rtgangsanimatie tonen" />
   <String key="tip: Show timing animation" value="Toont een visuele animatie op toetsen terwijl langzame toetsen of automatische klik aftelt. Vink uit als u de animatie afleidend vindt." />
-  <String key="Toolbar theme"      value="&amp;Werkbalkthema" />
+  <String key="Theme"      value="T&amp;hema" />
   <String key="Dark"               value="Donker" />
   <String key="Light"              value="Licht" />
   <String key="System default"     value="Systeemstandaard" />
@@ -395,6 +395,14 @@
   <String key="reset: button"               value="Herstellen en opnieuw starten" />
   <String key="reset: failed msg"           value="Deze bestanden konden niet gewist worden (misschien zijn ze in gebruik):&#10;{0}&#10;&#10;Het programma is niet opnieuw gestart." />
   <String key="reset: restart failed msg"   value="De instellingen zijn gewist, maar het programma kon zichzelf niet opnieuw starten. Het sluit nu; start het zelf opnieuw op." />
+  <String key="tab: Language" value="Taal" />
+  <String key="tab: Display" value="Weergave" />
+  <String key="Automatic capitals and spaces" value="Automatische hoofdletters en spaties" />
+  <String key="tip: Automatic capitals and spaces" value="Een hoofdletter aan het begin van een zin, een spatie na . , ; : ! ? en de typeregels van de taal (getallen, afkortingen, apostroffen, Franse spaties). Zet het uit als je liever hebt dat het toetsenbord precies typt wat je indrukt." />
+  <String key="wp: Space after a word" value="Spatie na een gekozen woord" />
+  <String key="wp: tip space after word" value="Typ een spatie na een woord dat je met de voorspellingstoetsen kiest. Staat los van de automatische hoofdletters en spaties. Zet het uit om de spatie zelf te typen." />
+  <String key="French spaces"             value="Franse spaties voor ; : ! ? en in « »" />
+  <String key="tip: French spaces"          value="Franse typografie: voor : en binnen « » komt een harde spatie, voor ; ! ? een smalle (niet in fr-CA, waar alleen de dubbele punt er een heeft, en niet in fr-CH). Zet het uit als je liever zonder typt. Alleen voor een Frans toetsenbord." />
   <String key="Title"                       value="Titel" />
   <String key="Description"                 value="Omschrijving" />
   <String key="tip: Keyboard title"         value="De naam van dit toetsenbord in de hierboven gekozen taal. De lijst met toetsenborden toont ze. Leeg: het toetsenbord heeft geen naam." />

@@ -61,6 +61,14 @@ namespace OnScreenKeyboard
         /// <summary>The scan settings (the user's own, not the layout's): what they were when the dialog opened, or what the scanning dialog changed.</summary>
         internal ScanSettings ResultScan { get; private set; } = UserSettings.Scan.Clone();
 
+        /// <summary>The French spacing box (the person's own setting, not the layout's): on or off for a French keyboard; null when the keyboard is not French.</summary>
+        internal bool? ResultFrenchSpacingOn { get; private set; }
+
+        /// <summary>The two typing switches (also the person's own, not the layout's): automatic capitals, spaces and language rules; a space after a chosen suggestion.</summary>
+        internal ToolbarTheme ResultAppTheme     { get; private set; } = UserSettings.Theme;
+        internal bool ResultAutoTypography       { get; private set; } = UserSettings.AutoTypography;
+        internal bool ResultSpaceAfterPrediction { get; private set; } = UserSettings.SpaceAfterPrediction;
+
         /// <summary>Set when Save or Save As closed the dialog: the caller copies the results and then saves the layout file.</summary>
         public KeyboardFileAction FileAction { get; private set; } = KeyboardFileAction.None;
 
@@ -91,7 +99,7 @@ namespace OnScreenKeyboard
         private readonly List<string> _keyboardLanguages = new List<string>();  // language tags of its rows
         private TouchStepper      _stpOpacity;
         private ColorChip         _chipBackground;
-        private TouchCheckBox     _chkAlwaysOnTop, _chkHideTitlebar;
+        private TouchCheckBox     _chkAlwaysOnTop, _chkHideTitlebar, _chkFrenchSpacing, _chkAutoTypography, _chkSpaceAfterPrediction;
         private FluentButton      _btnSaveFile, _btnSaveAsFile, _btnLoadFile, _btnExportText, _btnReset;
 
         // ── Controls: Accessibility ──────────────────────────────────
@@ -191,9 +199,10 @@ namespace OnScreenKeyboard
             CancelButton = _btnCancel;
 
             BuildGeneral(AddSection(() => Lang.T("General")));
+            BuildLanguage(AddSection(() => Lang.T("tab: Language")));
+            BuildDisplay(AddSection(() => Lang.T("tab: Display")));
             BuildAccessibility(AddSection(() => Lang.T("Accessibility")));
             BuildWordPrediction(AddSection(() => Lang.T("wp: Word prediction")));
-            BuildStyle(AddSection(() => Lang.T("Style")));
             BuildInfo(AddSection(() => Lang.T("Info")));
         }
 
@@ -210,16 +219,12 @@ namespace OnScreenKeyboard
         {
             _cmbStyle = new TouchChoiceButton { RowHeight = 44 };
             _cmbStyle.SelectedIndexChanged += (s, e) => UpdateStylePreview();
-            SetTip(_cmbStyle, () => Lang.T("tip: Style"));
+            SetTip(_cmbStyle, () => Lang.T("tip: Style") + " " + Lang.T("style: hint"));      // the explanation is a tooltip: the section must fit 1366 x 768
             FillStyleChooser(0);
             AddRow(t, () => Lang.T("Style"), _cmbStyle);
 
             _stylePreview = new StylePreview { Dock = DockStyle.Fill, Margin = new Padding(0, Touch.Gap, 0, Touch.Gap) };
             AddWideRow(t, _stylePreview);
-            var hint = HintLabel(3);
-            hint.Text = Lang.T("style: hint");
-            _transTexts.Add((hint, () => Lang.T("style: hint")));
-            AddWideRow(t, hint, fill: false);
             UpdateStylePreview();
         }
 
@@ -298,6 +303,20 @@ namespace OnScreenKeyboard
             AddRow(t, () => Lang.T("Interface language"), _cmbLanguage, fill: false);
             _cmbLanguage.Anchor = AnchorStyles.Left | AnchorStyles.Right;       // takes the column's width, up to its maximum
 
+            // The theme (light or dark) is the person's, like the language of the screens: both stand together.
+            _cmbToolbarTheme = new TouchChoiceButton { RowHeight = 44, AutoSize = false, Size = new Size(280, Touch.Target), MinimumSize = new Size(Touch.InputMinWidth * 2 / 3, Touch.Target), MaximumSize = new Size(280, Touch.Target) };
+            _cmbToolbarTheme.SetItems(ToolbarThemeItems(), 0);
+            SetTip(_cmbToolbarTheme, () => Lang.T("tip: Theme"));
+            AddRow(t, () => Lang.T("Theme"), _cmbToolbarTheme, fill: false);
+            _cmbToolbarTheme.Anchor = AnchorStyles.Left | AnchorStyles.Right;   // same width as the language chooser at every window width
+
+            AddLayoutFileRows(t);
+        }
+
+        // ── Section: Language — what has to do with typing (not the language of the screens) ──
+
+        private void BuildLanguage(TableLayoutPanel t)
+        {
             // The language of the keyboard itself (not of the screens): it belongs to the layout and chooses the word prediction.
             _cmbKeyboardLanguage = new TouchChoiceButton { RowHeight = 44, AutoSize = false, Size = new Size(280, Touch.Target), MinimumSize = new Size(Touch.InputMinWidth * 2 / 3, Touch.Target), MaximumSize = new Size(280, Touch.Target) };
             _cmbKeyboardLanguage.SelectedIndexChanged += (s, e) =>
@@ -305,17 +324,39 @@ namespace OnScreenKeyboard
                 if (_loading) return;
                 UpdateDatabaseWarning(); UpdateWPInfo(); UpdateExportState();      // the automatic word database follows the language
                 SwitchInfoLanguage();                                              // the title and description shown are those in this language
+                UpdateFrenchSpacing();                                             // only a French keyboard has it
             };
             SetTip(_cmbKeyboardLanguage, () => Lang.T("tip: Keyboard language"));
             AddRow(t, () => Lang.T("Keyboard language"), _cmbKeyboardLanguage, fill: false);
             _cmbKeyboardLanguage.Anchor = AnchorStyles.Left | AnchorStyles.Right;
 
-            _cmbToolbarTheme = new TouchChoiceButton { RowHeight = 44, AutoSize = false, Size = new Size(280, Touch.Target), MinimumSize = new Size(Touch.InputMinWidth * 2 / 3, Touch.Target), MaximumSize = new Size(280, Touch.Target) };
-            _cmbToolbarTheme.SetItems(ToolbarThemeItems(), 0);
-            SetTip(_cmbToolbarTheme, () => Lang.T("tip: Toolbar theme"));
-            AddRow(t, () => Lang.T("Toolbar theme"), _cmbToolbarTheme, fill: false);
-            _cmbToolbarTheme.Anchor = AnchorStyles.Left | AnchorStyles.Right;   // same width as the language chooser at every window width
+            // French typography (todo 5.7.5): a (no-break) space before ; : ! ? and inside « ». The person's own choice, kept apart from the layout.
+            _chkFrenchSpacing = NewCheck(() => Lang.T("French spaces"));
+            SetTip(_chkFrenchSpacing, () => Lang.T("tip: French spaces"));
+            // Automatic capitals and spaces: the person's choice, for those who find them confusing. The French spaces are one of its rules.
+            _chkAutoTypography = NewCheck(() => Lang.T("Automatic capitals and spaces"));
+            SetTip(_chkAutoTypography, () => Lang.T("tip: Automatic capitals and spaces"));
+            _chkAutoTypography.CheckedChanged += (s, e) =>
+                _chkFrenchSpacing.Enabled = LanguageRules.For(SelectedKeyboardLanguage ?? "").Language == "fr" && _chkAutoTypography.Checked;     // a choice made meanwhile is kept
+            AddWideRow(t, OptionStack(_chkAutoTypography, _chkFrenchSpacing), fill: false);
+        }
 
+        // ── Section: Display — how the keyboard looks ───────────────
+
+        private void BuildDisplay(TableLayoutPanel t)
+        {
+            BuildAppearance(t);
+            // The style in a table of its own: its label column is only as wide as "Style" (not as the longest label above), so the chooser
+            // keeps its room on a narrow window with large text.
+            var style = NewTable();
+            style.Padding = Padding.Empty;
+            style.Dock = DockStyle.None; style.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            BuildStyle(style);
+            AddWideRow(t, style);
+        }
+
+        private void BuildAppearance(TableLayoutPanel t)
+        {
             // Transparency: 0 = opaque … 80 = nearly transparent (a stepper: a slider thumb is not a 44 px target).
             _stpOpacity = new TouchStepper { Minimum = 0, Maximum = 80, Increment = 5, Margin = new Padding(0, 0, Touch.Gap, 0) };
             _stpOpacity.AccessibleName = Lang.StripMnemonic(Lang.T("Opacity"));
@@ -325,16 +366,20 @@ namespace OnScreenKeyboard
             var percent = new Label { Text = "%", AutoSize = true, Anchor = AnchorStyles.Left, UseMnemonic = false, Font = Fluent.FontLabel, ForeColor = Fluent.TextPrimary, BackColor = Color.Transparent };
             AddRow(t, () => "&" + Lang.T("Opacity"), InlineRow(_stpOpacity, percent), fill: false);
 
-            // Background chip, Always on top and Hide title bar: one stack, one width.
             _chipBackground = new ColorChip(Lang.T("Background"), Color.Black);
             _transTexts.Add((_chipBackground, () => Lang.T("Background")));
             SetTip(_chipBackground, () => Lang.T("tip: Background"));
-            _chkAlwaysOnTop  = NewCheck(() => Lang.T("Always on top"));
             _chkHideTitlebar = NewCheck(() => Lang.T("Hide title bar"));
-            SetTip(_chkAlwaysOnTop,  () => Lang.T("tip: Always on top"));
             SetTip(_chkHideTitlebar, () => Lang.T("tip: Hide title bar"));
-            AddWideRow(t, OptionStack(_chipBackground, _chkAlwaysOnTop, _chkHideTitlebar), fill: false);
+            _chkCornerLabels = NewCheck(() => Lang.T("Show Shift and AltGr labels"));
+            SetTip(_chkCornerLabels, () => Lang.T("tip: Show Shift and AltGr labels"));
+            _chkAlwaysOnTop = NewCheck(() => Lang.T("Always on top"));
+            SetTip(_chkAlwaysOnTop, () => Lang.T("tip: Always on top"));
+            AddWideRow(t, OptionStack(_chipBackground, _chkAlwaysOnTop, _chkHideTitlebar, _chkCornerLabels), fill: false);
+        }
 
+        private void AddLayoutFileRows(TableLayoutPanel t)
+        {
             AddWideRow(t, Heading(() => Lang.T("Layout file")), fill: false);
 
             // Save / Save As apply the edits and close (the caller then saves); Load asks first. One common width.
@@ -434,11 +479,8 @@ namespace OnScreenKeyboard
             foreach (var r in new[] { _optTimingOff, _optSlowKeys, _optDwell, _optScanning })
                 r.CheckedChanged += (s, e) => { if (((TouchRadioButton)s).Checked) OnTimingModeChanged(); };
 
-            _chkCornerLabels = NewCheck(() => Lang.T("Show Shift and AltGr labels"));
-            SetTip(_chkCornerLabels, () => Lang.T("tip: Show Shift and AltGr labels"));
-
             var group = MakeGroup(() => Lang.T("kbd: Timing aid"), grid);
-            AddWideRow(t, OptionStack(_chkStickyMods, _chkHoldToEdit, group, _chkCornerLabels), fill: false);
+            AddWideRow(t, OptionStack(_chkStickyMods, _chkHoldToEdit, group), fill: false);
         }
 
         private void OpenScanning()
@@ -496,6 +538,11 @@ namespace OnScreenKeyboard
             SetTip(_chkWPLearning, () => Lang.T("wp: tip remember"));
             _chkWPLearning.CheckedChanged += (s, e) => { UpdateWPInfo(); UpdateCandidateState(); };
             AddWideRow(t, _chkWPLearning);                       // fills the column: same right edge as the chooser and Export
+
+            // The space after a chosen suggestion: the person's own choice, apart from the automatic capitals and spaces under General.
+            _chkSpaceAfterPrediction = NewCheck(() => Lang.T("wp: Space after a word"));
+            SetTip(_chkSpaceAfterPrediction, () => Lang.T("wp: tip space after word"));
+            AddWideRow(t, _chkSpaceAfterPrediction);
 
             _cmbWPDatabase = new TouchChoiceButton { RowHeight = 44 };
             SetTip(_cmbWPDatabase, () => Lang.T("wp: tip database"));
@@ -605,7 +652,7 @@ namespace OnScreenKeyboard
                 _txtTitle.Text = _titles.TryGetValue(_infoLang ?? "", out var ti) ? ti : "";
                 _txtDescription.Text = _descriptions.TryGetValue(_infoLang ?? "", out var de) ? de : "";
                 if (_cmbStyle != null) { FillStyleChooser(0); UpdateStylePreview(); }   // a loaded file starts at "keep the current style"
-                _cmbToolbarTheme.SetItems(ToolbarThemeItems(), Math.Max(0, Array.IndexOf(ToolbarThemeOrder, m.ToolbarTheme)));
+                _cmbToolbarTheme.SetItems(ToolbarThemeItems(), Math.Max(0, Array.IndexOf(ToolbarThemeOrder, UserSettings.Theme)));
 
                 _stpOpacity.Value = OpacityToStep(t.Opacity);
                 _chipBackground.SetOwn(t.BackgroundColor);
@@ -625,13 +672,26 @@ namespace OnScreenKeyboard
                 OnTimingModeChanged();
 
                 _chkWPLearning.Checked = m.WordLearningEnabled;
+                _chkAutoTypography.Checked       = UserSettings.AutoTypography;         // the person's own, not part of a layout file
+                _chkSpaceAfterPrediction.Checked = UserSettings.SpaceAfterPrediction;
                 FillDatabaseChooser(m.WordDatabase);
             }
             finally { _loading = false; }
+            UpdateFrenchSpacing();
             UpdateDatabaseWarning();
             UpdateWPInfo();
             PopulateCandidates();
             UpdateImmediateHint();
+        }
+
+        /// <summary>The French spacing box: on a French keyboard it shows what is in use (the person's choice, else the region's); otherwise it is off and disabled.</summary>
+        private void UpdateFrenchSpacing()
+        {
+            if (_chkFrenchSpacing == null) return;
+            string tag = SelectedKeyboardLanguage ?? "";
+            bool french = LanguageRules.For(tag).Language == "fr";
+            _chkFrenchSpacing.Checked = french && UserSettings.FrenchSpacingFor(tag) != FrenchSpacing.Off;
+            _chkFrenchSpacing.Enabled = french && _chkAutoTypography.Checked;      // one of the automatic rules: unavailable while they are off
         }
 
         private static int OpacityToStep(double opacity) =>
@@ -962,7 +1022,7 @@ namespace OnScreenKeyboard
             ResultWindow.HideTitlebar = _chkHideTitlebar.Checked;
 
             ResultMeta = _sourceMeta.Clone();
-            ResultMeta.ToolbarTheme        = ToolbarThemeOrder[Math.Clamp(_cmbToolbarTheme.SelectedIndex, 0, ToolbarThemeOrder.Length - 1)];
+            ResultAppTheme                 = ToolbarThemeOrder[Math.Clamp(_cmbToolbarTheme.SelectedIndex, 0, ToolbarThemeOrder.Length - 1)];
             ResultMeta.StickyModifiers     = _chkStickyMods.Checked;
             ResultMeta.HoldToEdit          = _chkHoldToEdit.Checked;
             ResultMeta.SlowKeysMs          = CurrentTimingMode == TimingMode.SlowKeys ? (int)_stpSlowKeys.Value : 0;
@@ -972,6 +1032,9 @@ namespace OnScreenKeyboard
             ResultMeta.ShowTimingAnimation = _chkTimingAnimation.Checked;     // kept while its check box is disabled
             ResultMeta.ShowCornerLabels    = _chkCornerLabels.Checked;
             ResultMeta.Language            = SelectedKeyboardLanguage;
+            ResultFrenchSpacingOn          = _chkFrenchSpacing.Enabled ? _chkFrenchSpacing.Checked : (bool?)null;
+            ResultAutoTypography           = _chkAutoTypography.Checked;
+            ResultSpaceAfterPrediction     = _chkSpaceAfterPrediction.Checked;
             StoreInfoTexts();
             ResultMeta.Titles       = new Dictionary<string, string>(_titles, StringComparer.OrdinalIgnoreCase);
             ResultMeta.Descriptions = new Dictionary<string, string>(_descriptions, StringComparer.OrdinalIgnoreCase);

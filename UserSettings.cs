@@ -54,7 +54,7 @@ namespace OnScreenKeyboard
         }
 
         /// <summary>For the tests: forget what was read, so the next access reads the file (or the default) again.</summary>
-        internal static void Reset() { _interfaceLanguage = null; _languageIsChoice = false; _scan = null; }
+        internal static void Reset() { _interfaceLanguage = null; _languageIsChoice = false; _scan = null; _frenchSpacing = null; _frenchSpacingRead = false; _autoTypography = null; _spaceAfterPrediction = null; _theme = null; }
 
         private static ScanSettings _scan;
         private static bool _languageIsChoice;     // false while the language is only the default: then the file does not fix it
@@ -67,6 +67,96 @@ namespace OnScreenKeyboard
             var v = value.Clone(); v.Clamp();
             _scan = v;
             Save();
+        }
+
+        // The French space before ; : ! ? and inside « » (todo 5.7.5) is the person's choice, because many French speakers type without it in chat:
+        // null while they have not chosen (the language tag of the keyboard decides: fr-FR and fr-BE all of it, fr-CA only before ":", fr-CH none).
+        private static FrenchSpacing? _frenchSpacing;
+        private static bool _frenchSpacingRead;
+
+        /// <summary>The French spacing in use for a keyboard with this language tag: the person's choice, else what the region gives.</summary>
+        internal static FrenchSpacing FrenchSpacingFor(string languageTag)
+        {
+            if (!_frenchSpacingRead) { _frenchSpacing = LoadFrenchSpacing(); _frenchSpacingRead = true; }
+            return _frenchSpacing ?? LanguageRules.DefaultFrenchSpacing(languageTag);
+        }
+
+        /// <summary>The person turns the French spacing on or off. On follows the region (null) unless the region has none (fr-CH): then all of it.</summary>
+        internal static void SetFrenchSpacing(bool on, string languageTag)
+        {
+            _frenchSpacing = !on ? FrenchSpacing.Off
+                           : LanguageRules.DefaultFrenchSpacing(languageTag) == FrenchSpacing.Off ? FrenchSpacing.All : (FrenchSpacing?)null;
+            _frenchSpacingRead = true;
+            Save();
+        }
+
+        private static FrenchSpacing? LoadFrenchSpacing()
+        {
+            try
+            {
+                string path = PathOfFile;
+                if (!File.Exists(path)) return null;
+                var doc = new XmlDocument();
+                doc.Load(path);
+                return doc.SelectSingleNode("/UserSettings")?.Attributes?["FrenchSpacing"]?.Value switch
+                {
+                    "off"   => FrenchSpacing.Off,
+                    "colon" => FrenchSpacing.ColonOnly,
+                    "all"   => FrenchSpacing.All,
+                    _       => (FrenchSpacing?)null,
+                };
+            }
+            catch { return null; }
+        }
+
+        // Two switches of the person, both on until switched off (the file only says so when they are off):
+        //  - AutoTypography: the capital at the start of a sentence, the space after . , ; : ! ? …, and the rules of the language (todo 5.7).
+        //    Some people find them confusing; off, the keyboard types exactly what is pressed.
+        //  - SpaceAfterPrediction: the space that follows a word chosen from the prediction keys. Independent of the first.
+        private static bool? _autoTypography, _spaceAfterPrediction;
+
+        /// <summary>Automatic capitals, spaces after punctuation and language rules (on by default).</summary>
+        internal static bool AutoTypography => _autoTypography ??= ReadFlag("AutoTypography");
+
+        /// <summary>A space after a word chosen from the prediction keys (on by default).</summary>
+        internal static bool SpaceAfterPrediction => _spaceAfterPrediction ??= ReadFlag("SpaceAfterPrediction");
+
+        internal static void SetAutoTypography(bool on)       { _ = AutoTypography;       _autoTypography = on;       Save(); }
+        internal static void SetSpaceAfterPrediction(bool on) { _ = SpaceAfterPrediction; _spaceAfterPrediction = on; Save(); }
+
+        private static ToolbarTheme? _theme;
+
+        /// <summary>Light, dark (the default) or as Windows: the toolbar and the settings screens. The person's, whatever keyboard is loaded.</summary>
+        internal static ToolbarTheme Theme => _theme ??= LoadTheme();
+
+        internal static void SetTheme(ToolbarTheme value) { _theme = value; Save(); }
+
+        private static ToolbarTheme LoadTheme()
+        {
+            try
+            {
+                string path = PathOfFile;
+                if (!File.Exists(path)) return ToolbarTheme.Dark;
+                var doc = new XmlDocument();
+                doc.Load(path);
+                return Enum.TryParse(doc.SelectSingleNode("/UserSettings")?.Attributes?["Theme"]?.Value, out ToolbarTheme t) && Enum.IsDefined(t)
+                    ? t : ToolbarTheme.Dark;
+            }
+            catch { return ToolbarTheme.Dark; }
+        }
+
+        /// <summary>The attribute of the root element as a switch: on when it is missing or not "0".</summary>
+        private static bool ReadFlag(string name)
+        {
+            try
+            {
+                string path = PathOfFile;
+                if (!File.Exists(path)) return true;
+                var doc = new XmlDocument();
+                doc.Load(path);
+                return doc.SelectSingleNode("/UserSettings")?.Attributes?[name]?.Value != "0";
+            }
+            catch { return true; }
         }
 
         private static string PathOfFile => UserData.FileFor(FileName);
@@ -140,6 +230,12 @@ namespace OnScreenKeyboard
                     w.WriteStartDocument();
                     w.WriteStartElement("UserSettings");
                     if (_languageIsChoice) w.WriteAttributeString("InterfaceLanguage", _interfaceLanguage);
+                    if (!_frenchSpacingRead) { _frenchSpacing = LoadFrenchSpacing(); _frenchSpacingRead = true; }     // what the file says, before it is rewritten
+                    if (_frenchSpacing != null)
+                        w.WriteAttributeString("FrenchSpacing", _frenchSpacing == FrenchSpacing.Off ? "off" : _frenchSpacing == FrenchSpacing.ColonOnly ? "colon" : "all");
+                    if (Theme != ToolbarTheme.Dark) w.WriteAttributeString("Theme", Theme.ToString());
+                    if (!AutoTypography)w.WriteAttributeString("AutoTypography", "0");
+                    if (!SpaceAfterPrediction) w.WriteAttributeString("SpaceAfterPrediction", "0");
                     var s = Scan;
                     w.WriteStartElement("Scanning");
                     string F(bool b) => b ? "1" : "0";
