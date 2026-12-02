@@ -91,6 +91,19 @@ namespace OnScreenKeyboard
                 typeof(WordPredictor).GetField("_lastActionWasPrediction", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(p, true);
                 Assert(p.PrepareKey("(").Backspaces == 0, "after a chosen suggestion and its space an opening bracket keeps the space (word (…)");
                 Assert(p.PrepareKey(")").Backspaces == 1 && p.PrepareKey(".").Backspaces == 1, "after a chosen suggestion a closing mark takes the space away, as it always did");
+                Assert(p.PrepareKey("}").Backspaces == 1 && p.PrepareKey("{").Backspaces == 0, "the same for the AltGr braces: } takes the space away, { keeps it");
+            }
+            {
+                var key  = new KeyProps("à", "à", "0", "0", "}", "}");
+                var bare = new KeyProps(".", ".", ":", ":");
+                bool Typed(KeyProps k, bool ctrl, bool alt, bool altGr) => KeyboardForm.IsTypedText(k, ctrl, alt, altGr, out _);
+                Assert(Typed(key, false, false, true) && KeyboardForm.IsTypedText(key, false, false, true, out bool ch) && ch,
+                    "AltGr on a key with an AltGr character types text: the language rules apply");
+                Assert(Typed(key, false, true, true), "also with Alt latched: the AltGr character is sent without it");
+                Assert(!Typed(bare, false, false, true), "AltGr on a key without an AltGr character is sent as Alt: a shortcut, no rules");
+                Assert(!Typed(key, true, false, true) && !Typed(bare, true, false, false) && !Typed(key, false, true, false), "Ctrl or Alt: a shortcut, no rules");
+                Assert(KeyboardForm.IsTypedText(bare, false, false, false, out bool none) && !none && KeyboardForm.IsTypedText(key, false, false, false, out bool off) && !off,
+                    "without AltGr the key types text, and it is not an AltGr character");
             }
             Assert(LanguageRules.IsOpening('¿') && LanguageRules.IsOpening('«') && !LanguageRules.IsOpening('»') && !LanguageRules.IsOpening(')') && !LanguageRules.IsOpening('.'),
                 "the opening characters are « „ “ ‘ ¿ ¡ ( [ {, not their closing partners");
@@ -116,6 +129,16 @@ namespace OnScreenKeyboard
             Assert(new TypeSim("fr", FrenchSpacing.Off).Type("ca va?").ToString() == "Ca va? ", "off: nothing is added");
             Assert(new TypeSim("nl", FrenchSpacing.Off).Type("is het zo?").ToString() == "Is het zo? ", "other languages do not have it");
             Assert(new TypeSim("fr", FrenchSpacing.All).Type("?").ToString() == "? ", "fr: no space at the start of a line");
+            foreach (var address in new[] { "www.site.fr/page?", "www.site.fr/ma_page?", "https://site.fr/a?", "nom@site.fr!" })
+                Assert(new TypeSim("fr", FrenchSpacing.All).Type("voir " + address).ToString() == $"Voir {address} ", $"fr: no space before the mark in {address}");
+            Assert(new TypeSim("fr", FrenchSpacing.All).Type("voir www.site.fr:").ToString() == "Voir www.site.fr: ", "fr: nor before the colon of a port");
+            foreach (var lang in new[] { "fr", "nl" })
+            {
+                var spacing = lang == "fr" ? FrenchSpacing.All : FrenchSpacing.Off;
+                Assert(new TypeSim(lang, spacing).Type("c:\\").ToString() == "C:\\", $"{lang}: no spaces around the colon of a drive path");
+                Assert(new TypeSim(lang, spacing).Type("a d:/").ToString() == "A d:/", $"{lang}: also with a forward slash, inside a sentence");
+            }
+            Assert(new TypeSim("fr", FrenchSpacing.All).Type("il y a: oui").ToString() == $"Il y a{B}: oui", "fr: a word of one letter before a colon keeps the French space");
             Assert(LanguageRules.DefaultFrenchSpacing("fr") == FrenchSpacing.All && LanguageRules.DefaultFrenchSpacing("fr-FR") == FrenchSpacing.All
                 && LanguageRules.DefaultFrenchSpacing("fr-BE") == FrenchSpacing.All && LanguageRules.DefaultFrenchSpacing("fr-CA") == FrenchSpacing.ColonOnly
                 && LanguageRules.DefaultFrenchSpacing("fr-CH") == FrenchSpacing.Off && LanguageRules.DefaultFrenchSpacing("nl-BE") == FrenchSpacing.Off && LanguageRules.DefaultFrenchSpacing("") == FrenchSpacing.Off,
@@ -152,6 +175,12 @@ namespace OnScreenKeyboard
             Assert(new TypeSim("en").Type("so i am").ToString() == "So I am", "en: a lone i becomes I at the end of the word");
             Assert(new TypeSim("en").Type("so i'm here").ToString() == "So I'm here", "en: and before the apostrophe of i'm");
             Assert(new TypeSim("en").Type("so am i. ok").ToString() == "So am I. Ok", "en: and before a point");
+            Assert(new TypeSim("en").Type("so i.e. this").ToString() == "So i.e. this", "en: the point of 'i.e.' does not leave a capital I behind");
+            Assert(new TypeSim("en").Type("i.e. this").ToString() == "I.e. this", "en: at the start of a sentence 'i.e.' keeps the capital of the sentence");
+            Assert(new TypeSim("en").Type("so am i.. ok").ToString() == "So am I.. ok", "en: an ellipsis after a lone i keeps the I");
+            Assert(new TypeSim("en").Type("see (i) and [i] now").ToString() == "See (i) and [i] now", "en: the list marker (i) is not changed");
+            Assert(new TypeSim("en").Type("(so am i) yes").ToString() == "(So am I) yes", "en: a lone i that ends a bracketed sentence is");
+            Assert(new TypeSim("en").Type("see (i think) so").ToString() == "See (I think) so", "en: and one that starts the words in brackets");
             Assert(new TypeSim("en").Type("it is in").ToString() == "It is in", "en: other words that start with or contain i are not touched");
             Assert(new TypeSim("en").Type("hi i").ToString() == "Hi i", "en: the i is only changed when its word ends");
             Assert(new TypeSim("nl").Type("so i am").ToString() == "So i am", "other languages do not change a lone i");

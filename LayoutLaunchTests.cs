@@ -3,6 +3,8 @@
 
 using System;
 using System.IO;
+using System.Linq;
+using System.Reflection;
 using System.Threading;
 
 namespace OnScreenKeyboard
@@ -60,6 +62,88 @@ namespace OnScreenKeyboard
             finally
             {
                 try { Directory.Delete(dir, true); } catch { }
+            }
+
+            OpenedLayoutHasItsOwnUndo();
+        }
+
+        // A keyboard window (never shown) edits keyboard A and then opens B: the undo steps of A must not be applied to B, because
+        // every undo is saved into the open file.
+        private static void OpenedLayoutHasItsOwnUndo()
+        {
+            Section("Open a .kbl layout — the undo steps do not follow to the other keyboard");
+
+            const BindingFlags Hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+            string work = Path.Combine(Path.GetTempPath(), "osk_open_" + Guid.NewGuid().ToString("N"));
+            string savedData = UserData.DirectoryOverride, savedLang = Lang.CurrentCode;
+            var savedLanguageOf = GroupNames.KeyboardLanguage;
+            bool savedLight = ToolbarButton.IsLightTheme;
+            KeyboardForm f = null;
+            try
+            {
+                Directory.CreateDirectory(work);
+                UserData.DirectoryOverride = Path.Combine(work, "data"); UserSettings.Reset();
+                KeyboardForm.WordDatabaseDisabledForTest = true;
+
+                GridCell First(GridLayout l) => l.Cells.First(c => c.Row == 0 && c.Col == 0);
+                string Make(string name)
+                {
+                    var l = KeyLayout.BuildDefaultQwerty();
+                    First(l).Props = new KeyProps(name, name);
+                    string path = Path.Combine(work, name + ".kbl");
+                    SettingsManager.SaveSettings(l, new VisualTheme(), new WindowState(), new LayoutMeta(), path);
+                    return path;
+                }
+                string LabelInFile(string path) => First(SettingsManager.LoadSettings(new VisualTheme(), new WindowState(), new LayoutMeta(), path)).Props.Label;
+                string a = Make("A"), b = Make("B");
+
+                f = new KeyboardForm(a);
+                object Call(string method, params object[] args) => typeof(KeyboardForm).GetMethod(method, Hidden).Invoke(f, args);
+                var modeType = typeof(KeyboardForm).GetMethod("SetMode", Hidden).GetParameters()[0].ParameterType;
+                string ModeNow() => typeof(KeyboardForm).GetField("_mode", Hidden).GetValue(f).ToString();
+                GridCell Selected() => Priv<GridCell>(f, "_selectedCell");
+                GridLayout OnScreen() => Priv<GridLayout>(f, "_layout");
+                bool CanUndo() => Priv<ToolbarButton>(f, "_btnUndo").Enabled;
+                bool CanRedo() => Priv<ToolbarButton>(f, "_btnRedo").Enabled;
+                void Edit(string label)                      // as a change made in Edit mode: select, keep the undo step, change, save
+                {
+                    Call("SetMode", Enum.Parse(modeType, "Edit"));
+                    typeof(KeyboardForm).GetField("_selectedCell", Hidden).SetValue(f, First(OnScreen()));
+                    Call("PushUndo");
+                    First(OnScreen()).Props = new KeyProps(label, label);
+                    Call("AutoSave");
+                }
+
+                // A double-click on B while A is being edited.
+                Edit("A2");
+                Assert(CanUndo() && LabelInFile(a) == "A2", "keyboard A is edited, with a step to undo");
+                Call("OpenLayoutFromOutside", b);
+                Assert(ModeNow() == "Normal" && Selected() == null, "a double-clicked file: Edit mode is left and no key stays selected");
+                Assert(!CanUndo() && !CanRedo(), "…and there is nothing to undo or redo");
+                Call("Undo");
+                Assert(First(OnScreen()).Props.Label == "B" && LabelInFile(b) == "B" && LabelInFile(a) == "A2", "…Undo leaves B and its file as they are");
+
+                // Load (the toolbar button, the list of keyboards and the Edit Keyboard window all end here): Edit mode stays.
+                Edit("B2"); Edit("B3");
+                Call("Undo");
+                Assert(CanUndo() && CanRedo(), "keyboard B is edited, with steps to undo and redo");
+                typeof(KeyboardForm).GetField("_selectedCell", Hidden).SetValue(f, First(OnScreen()));
+                Call("ApplyLoadedSettings", a, false);
+                Assert(ModeNow() == "Edit" && Selected() == null, "Load while editing: Edit mode stays, no key stays selected");
+                Assert(!CanUndo() && !CanRedo(), "…and the steps of the previous keyboard are gone");
+                Call("Undo"); Call("Redo");
+                Assert(First(OnScreen()).Props.Label == "A2" && LabelInFile(a) == "A2" && LabelInFile(b) == "B2", "…Undo and Redo leave both files as they are");
+            }
+            finally
+            {
+                if (f != null) { _ = f.Handle; f.Close(); f.Dispose(); }      // with a handle, Close runs the window's own clean-up
+                SendKeysHelper.SetUiControl(null);
+                KeyboardForm.WordDatabaseDisabledForTest = false;
+                GroupNames.KeyboardLanguage = savedLanguageOf;
+                ToolbarButton.IsLightTheme = savedLight;
+                UserData.DirectoryOverride = savedData; UserSettings.Reset();
+                Lang.Load(savedLang);
+                try { Directory.Delete(work, true); } catch { }
             }
         }
     }

@@ -202,6 +202,10 @@
   <String key="tip: Always on top"               value="Het toetsenbord boven alle andere vensters houden." />
   <String key="tip: Hide title bar"              value="De Windows-titelbalk verbergen voor een strakker zwevend toetsenbord." />
   <String key="tip: Theme"               value="Licht of donker voor de werkbalk en de instellingenvensters, of zoals in Windows. De kleuren van de toetsen kies je bij Weergave." />
+  <String key="Start with Windows"       value="Starten &amp;met Windows" />
+  <String key="tip: Start with Windows"  value="Het toetsenbord opent vanzelf als je je bij Windows aanmeldt. Dit is je eigen instelling, niet een deel van een toetsenbordbestand." />
+  <String key="startup: title"           value="Starten met Windows" />
+  <String key="startup: failed msg"      value="Windows liet niet toe deze instelling te veranderen." />
   <String key="tip: Background"                  value="Kleur van het toetsenbordvenster achter de toetsen. Klik om te kiezen." />
   <String key="tip: Save settings"               value="De wijzigingen toepassen en het lay-outbestand opslaan." />
   <String key="tip: Save settings as"            value="De wijzigingen toepassen en het lay-outbestand onder een nieuwe naam opslaan." />

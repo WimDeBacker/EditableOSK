@@ -203,6 +203,10 @@
   <String key="tip: Always on top"               value="Mantenere la tastiera sopra tutte le altre finestre." />
   <String key="tip: Hide title bar"              value="Nascondere la barra del titolo di Windows per una tastiera mobile più essenziale." />
   <String key="tip: Theme"               value="Chiaro o scuro per la barra degli strumenti e le finestre delle impostazioni, o come Windows. I colori dei tasti si scelgono in Aspetto." />
+  <String key="Start with Windows"       value="Avvia con &amp;Windows" />
+  <String key="tip: Start with Windows"  value="La tastiera si apre da sola quando accedi a Windows. È una tua impostazione personale, non fa parte di un file di tastiera." />
+  <String key="startup: title"           value="Avvia con Windows" />
+  <String key="startup: failed msg"      value="Windows non ha permesso di modificare questa impostazione." />
   <String key="tip: Background"                  value="Colore della finestra della tastiera dietro i tasti. Fare clic per scegliere." />
   <String key="tip: Save settings"               value="Applica le modifiche e salva il file di layout." />
   <String key="tip: Save settings as"            value="Applica le modifiche e salva il file di layout con un nuovo nome." />

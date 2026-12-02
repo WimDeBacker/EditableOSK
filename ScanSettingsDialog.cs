@@ -5,6 +5,7 @@
 using System;
 using System.Drawing;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace OnScreenKeyboard
@@ -231,7 +232,7 @@ namespace OnScreenKeyboard
         {
             var note = _capturing == 3 ? _backHint : _hint;
             for (int other = 1; other <= 3; other++)
-                if (other != _capturing && KeyOf(other) == code) { note.Text = Lang.T("scan: key taken"); return true; }
+                if (other != _capturing && ScanSettings.SameSwitch(KeyOf(other), code)) { note.Text = Lang.T("scan: key taken"); return true; }
             if (_capturing == 1) _value.SelectKey = code; else if (_capturing == 2) _value.StepKey = code; else _value.BackKey = code;
             EndCapture();
             return true;
@@ -251,11 +252,15 @@ namespace OnScreenKeyboard
             base.Dispose(disposing);
         }
 
-        /// <summary>Takes <paramref name="key"/> as the key being chosen. False when no key is being chosen (the key is not ours).</summary>
-        internal bool TryCapture(Keys key)
+        /// <summary>
+        /// Takes <paramref name="key"/> as the key being chosen. False when no key is being chosen (the key is not ours).
+        /// <paramref name="altGrFollows"/>: this is the Ctrl that Windows adds in front of AltGr; the Alt after it is the key pressed.
+        /// </summary>
+        internal bool TryCapture(Keys key, bool altGrFollows = false)
         {
             if (_capturing == 0) return false;
             int vk = (int)(key & Keys.KeyCode);
+            if (altGrFollows && vk == (int)Keys.ControlKey) return true;
             if (vk == ScanSettings.VkEscape) { EndCapture(); return true; }      // Esc pauses scanning: it cannot be a switch; it cancels the choice
             if (vk == 0) return true;
             return Take(vk);
@@ -265,6 +270,27 @@ namespace OnScreenKeyboard
         internal bool OnReleaseEnabled => _chkOnRelease.Enabled;
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData) =>
-            TryCapture(keyData) || base.ProcessCmdKey(ref msg, keyData);
+            TryCapture(keyData, _capturing != 0 && (keyData & Keys.KeyCode) == Keys.ControlKey && RightAltQueued(msg)) || base.ProcessCmdKey(ref msg, keyData);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct QueuedMessage { public IntPtr hwnd; public uint message; public IntPtr wParam, lParam; public uint time; public int x, y; }
+        [DllImport("user32.dll", EntryPoint = "PeekMessageW")]
+        private static extern bool PeekMessage(out QueuedMessage msg, IntPtr hWnd, uint min, uint max, uint remove);
+        [DllImport("user32.dll")] private static extern int GetMessageTime();
+
+        /// <summary>
+        /// Whether the Ctrl key-down being handled is AltGr's: the key-down of the right (extended) Alt then waits in the queue with the same
+        /// time. A window message does not carry the scan code that marks that Ctrl in the keyboard hook (<see cref="ScanInput"/>).
+        /// </summary>
+        private static bool RightAltQueued(Message ctrl)
+        {
+            const uint WM_KEYDOWN = 0x0100, WM_SYSKEYDOWN = 0x0104, PM_NOREMOVE = 0;
+            if (((long)ctrl.LParam & (1 << 24)) != 0) return false;         // the right Ctrl: never AltGr's
+            foreach (uint kind in new[] { WM_KEYDOWN, WM_SYSKEYDOWN })
+                if (PeekMessage(out var next, ctrl.HWnd, kind, kind, PM_NOREMOVE)
+                    && (int)next.wParam == (int)Keys.Menu && ((long)next.lParam & (1 << 24)) != 0 && next.time == (uint)GetMessageTime())
+                    return true;
+            return false;
+        }
     }
 }

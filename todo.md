@@ -94,6 +94,59 @@ Nothing here is to be worked on until it shows up again or the owner decides oth
 
 ## Completed
 
+### "Start with Windows" under Edit Keyboard › General ✓ *(requested by the owner 2026-12-03; built the same day, to be tried by hand)*
+
+- A check box under Theme. It is the person's setting (this Windows user), not part of a keyboard file, and is written on Apply / Save only.
+- Windows holds the setting itself (`StartWithWindows`: a value under `HKCU\...\CurrentVersion\Run`, no administrator rights). The box shows what Windows will do: off when the person switched it off in Task Manager or Windows Settings, or when the entry names a program that is no longer there. A reset (Info) leaves it as it is, so someone who depends on the keyboard does not lose it at the next sign-in.
+- Installer: the "start with Windows" task now runs the program with `--start-with-windows` as the user who started the setup, so it writes the same entry. The old shortcut in the all-users Startup folder is removed on install; the uninstaller removes the entry of the user who uninstalls (other Windows users keep a dead entry, which does nothing).
+- Tests: `T_StartWithWindows`; the test run uses registry keys of its own.
+- By hand, still to do: compile the installer (no Inno Setup compiler here), install with the task ticked, and sign out and in once to see the keyboard start.
+
+### Two bugs from the code review of 8 October to date ✓ *(fixed 2026-12-02, to be tried by hand)*
+
+- **Undo after opening another keyboard** could write the previous keyboard into the newly opened file (double-click on a `.kbl` while the program runs; also the Load button and the list of keyboards). `ApplyLoadedSettings` now drops the undo / redo steps and the selected key on every successful load; a double-clicked file also leaves Edit mode, like a layout key. Test: second part of `T_LayoutLaunch`.
+- **Shift, Ctrl or Alt chosen as a scanning switch never worked** (the window stores the code without a side, the hook reports left / right). A code without a side is now both keys (`ScanSettings.IsSwitch`); a left or right code written in `user.xml` stays that key only. AltGr's extra Ctrl is never the Ctrl switch; with Alt as the switch AltGr is taken whole, and choosing AltGr in the window gives Alt. Tests in `ScanningTests.cs`.
+- **By hand, still to do:** each of Shift, Ctrl and Alt as the switch; on a keyboard layout with AltGr (not US): AltGr still types with Ctrl as the switch, and choosing AltGr in the settings shows Alt (`RightAltQueued` is not covered by a test).
+
+### Scanning went on while the keyboard was minimised ✓ *(from the same review; fixed 2026-12-03, to be tried by hand)*
+
+- The switch kept scanning and typing from a keyboard nobody could see. Minimising now stops the scan, and a switch press (select, step or back) while minimised only brings the keyboard back, without taking the focus (`KeyboardForm.OnSwitch`); the next press starts scanning. Decided by the owner: bring it back rather than switch scanning off, so that a switch alone is enough. The switch key therefore still does not reach other programs while the keyboard is minimised. Test in `T_Scanning` (the press is held back; the real minimise and restore are not tested).
+- **By hand, still to do:** scanning on, minimise, press the switch: the keyboard comes back, the other program keeps the focus, nothing is typed; the next press scans. Also from a gamepad button.
+
+### [ctrl+space] in the pasted keyboard text typed the words ✓ *(from the same review; fixed 2026-12-03, to be tried by hand)*
+
+- `Shortcut.TryParse` took a named key only when it sends a `{TOKEN}`; Space sends a real space, so `[ctrl+space]`, `[alt+space]`, `[shift+space]` and `[win+space]` became a key typing those words. They are shortcuts now (`^ `, `% `, `+ `, `win:{SPACE}`, as the Key Editor records them), and `Shortcut.Format` writes them back. Tests in `T_LayoutText`.
+- A keyboard already made this way keeps its wrong keys.
+- **By hand, still to do:** paste `[ctrl+space]` and `[win+space]` in the wizard and press the keys.
+
+### Scanning stopped after a layout key ✓ *(from the same review; fixed 2026-12-02, to be tried by hand)*
+
+- Selecting a layout key by scanning (`123` / `abc`) made a new, idle scanner and a new hook. `UpdateScanning` now leaves a running scan alone when the settings are the same, and after a selection the scan goes on from the first row (`OnScanSelected`). Test in `T_Scanning` (the scanner is kept; the restart after a selection is not tested, the test window is not shown).
+- **By hand, still to do:** on the Scanning keyboard select `123`, then `abc`, with one switch (automatic): the first row is highlighted right away each time; also holding the switch a moment longer on the layout key.
+
+### French spaces inside web addresses and paths ✓ *(from the same review; fixed 2026-12-02, to be tried by hand)*
+
+- No French space before a mark in a web or e-mail address (`IsWebOrMailAddress`, which now also stays true after `_ ~ % = & #` in an address). A drive path (`C:\`, `d:/`) loses both the space the program put after the colon and the French one before it, in every language, once the slash is typed. Tests in `T_LanguageRules`.
+- Not covered (all languages, as before): the automatic space *after* `? ! ; : ,` in an address (`page? x=1`), the point in a file name (`file. Txt`), an address that does not start with `www` / `http` and has no `@`, and `C:` with nothing after it keeps the French space.
+- **By hand, still to do:** French keyboard: `www.site.fr/page?`, `C:\` (the backslash is on AltGr), and `il y a:` (keeps its space).
+
+### "i.e." became "I.e." on an English keyboard ✓ *(from the same review; fixed 2026-12-02, to be tried by hand)*
+
+- The lone-i rule made "I" at the point of `i.e.`. It still does (the point may end a sentence: "so am I."), but when the next letter goes on with the abbreviation the "I" is taken back together with the automatic space. The list marker `(i)`, `[i]` is left alone. Tests in `T_LanguageRules`.
+- Not covered: a marker without an opening bracket (`i)`) and a lone i in an address or path (`i@…`, `i/o`) still become "I".
+- **By hand, still to do:** English keyboard: type `so i.e. this`, `so am i. ok` and `(i)`.
+
+### Scanning used the previous word suggestions ✓ *(from the same review; fixed 2026-12-02, to be tried by hand)*
+
+- The scan rows were made right after a key was selected, before the new suggestions were on the keys (a new suggestion was skipped, an emptied key still visited), and not at all after a mouse click or the loading of the word database. `ApplyWPTags` now makes the rows again (`RefreshScanRows`). `Scanner.SetRows` keeps a running scan on the same row and key when rows or keys come and go (the first row stays the first row; when the row being scanned goes, back to the rows) and reports a change, with its step sound, only when the highlight changed. Tests in `ScanningTests.cs`.
+- **By hand, still to do:** scanning on a keyboard with suggestion keys: type a few letters by scanning, then check that the suggestion row is visited when it holds words and skipped when it is empty.
+
+### AltGr punctuation after a suggestion keeps the space ✓ *(from the same review; fixed 2026-12-02, to be tried by hand)*
+
+- The language rules were skipped for every press with AltGr latched, so `}` or `]` typed on AltGr after a chosen suggestion gave "word }". They now apply to a key that has an AltGr character (`KeyboardForm.IsTypedText`); AltGr on any other key is sent as Alt and stays a shortcut. The fall-back to the key without the program's Shift is not used for an AltGr character. Test in `T_LanguageRules` (the decision; no test presses the key in the window).
+- As before 8 October, the space also goes before `@ # \ € | ^ ¬ ¤` (the same happens to `$ & =` on the normal layer). Say if symbols should keep it.
+- **By hand, still to do:** nl or French AZERTY: choose a suggestion, then AltGr `}`; then `{` (the space stays).
+
 ### The same flyout for every list ✓ *(was idea I.1 under "On hold"; found already done and closed 2026-10-26)*
 
 The lists of the Edit Keyboard window (Interface language, Keyboard language, Toolbar theme, the word-database choice) and of the other windows (first start, wizard, scanning settings) are `TouchChoiceButton`s: the same flyout with rows of 44 px as the Key Editor has. The only `ComboBox` that is still made is in a test (`OnScreenKeyboardTests.cs`); `TouchComboBox` remains as a control and in the UI tests. It was done during the touch-friendly redesign and the later windows, without the idea being closed in this file.

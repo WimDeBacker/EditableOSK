@@ -32,6 +32,22 @@ namespace OnScreenKeyboard
             UserData.DirectoryOverride = testUserData;
             AppDomain.CurrentDomain.ProcessExit += (s, e) => { try { System.IO.Directory.Delete(testUserData, true); } catch { } };
 
+            // …nor what Windows starts at sign-in: "start with Windows" gets registry keys of its own.
+            string testRegistry = @"Software\EditableOSK-Test\" + Guid.NewGuid().ToString("N");
+            StartWithWindows.RunKey      = testRegistry + @"\StartRun";
+            StartWithWindows.ApprovedKey = testRegistry + @"\StartApproved";
+            AppDomain.CurrentDomain.ProcessExit += (s, e) =>
+            {
+                try
+                {
+                    Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(testRegistry, false);
+                    using (var parent = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\EditableOSK-Test"))
+                        if (parent == null || parent.SubKeyCount > 0) return;
+                    Microsoft.Win32.Registry.CurrentUser.DeleteSubKey(@"Software\EditableOSK-Test", false);
+                }
+                catch { }
+            };
+
             Console.ForegroundColor = ConsoleColor.Cyan;
             Console.WriteLine("═══════════════════════════════════════════");
             Console.WriteLine("  On-Screen Keyboard — Test Suite");
@@ -70,6 +86,7 @@ namespace OnScreenKeyboard
             Step(T_LayoutLaunch);
             Step(T_UserData);
             Step(T_ProgramReset);
+            Step(T_StartWithWindows);
             Step(T_LanguageRules);
             Step(T_FirstRun);
             Step(T_Scanning);

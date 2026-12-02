@@ -70,6 +70,9 @@ namespace OnScreenKeyboard
             if (galleryAt >= 0)
                 return DevGallery.Run(galleryAt + 1 < args.Length ? args[galleryAt + 1] : "gallery");
 
+            // The installer's "start with Windows" task: write the entry for this user and end, without opening a keyboard.
+            if (Array.IndexOf(args, StartWithWindows.Argument) >= 0) return StartWithWindows.Set(true) ? 0 : 1;
+
             // Check whether the user launched the app with the "--test" flag.
             // Array.IndexOf returns -1 when the item is not found, so >= 0 means "found".
             if (Array.IndexOf(args, "--test") >= 0)

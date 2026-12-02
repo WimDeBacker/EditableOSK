@@ -221,6 +221,9 @@ namespace OnScreenKeyboard
         /// </summary>
         private string _lastLoadedDbPath = null;
 
+        /// <summary>Test seam: a keyboard window built by the tests does not load a word database (it is shared by the whole process).</summary>
+        internal static bool WordDatabaseDisabledForTest;
+
         // Periodically flushes learned word-prediction frequencies (see
         // WordDatabase.RecordWord) to disk so at most ~30 s of learning can be
         // lost to a crash; a final save also runs on FormClosing.
@@ -417,6 +420,7 @@ namespace OnScreenKeyboard
                 AutoSave();
             };
             SizeChanged += (s, e) => { if (!_inModeTransition) LayoutButtons(); };
+            SizeChanged += (s, e) => { if (WindowState == FormWindowState.Minimized) _scanner?.Stop(); };   // see OnSwitch
             Shown       += (s, e) => { LayoutButtons(); ForceTopMost(); _gearBtn.BringToFront(); _predictor.OnSentenceStart(); UpdateScanning(); };
             // Not while a dialog is open over it (ShowDialog disables its owner): putting the keyboard at the top of the
             // always-on-top windows then lifts it above that dialog, which opens or stays behind the keyboard.
@@ -2326,6 +2330,17 @@ namespace OnScreenKeyboard
         }
 
         /// <summary>
+        /// Whether a press of this key with these modifiers types text, so that the language rules may change what is around it (the space
+        /// after a suggestion, capitals, French spaces). Ctrl and Alt make it a shortcut. AltGr types text on a key that has an AltGr
+        /// character (<paramref name="altGrChar"/>, then a latched Alt is not sent either); on any other key it is sent as Alt.
+        /// </summary>
+        internal static bool IsTypedText(KeyProps props, bool ctrl, bool alt, bool altGr, out bool altGrChar)
+        {
+            altGrChar = altGr && !string.IsNullOrEmpty(props.AltGrSend);
+            return !ctrl && (altGrChar || (!alt && !altGr));
+        }
+
+        /// <summary>
         /// Handles a key press in Normal mode.
         /// <list type="bullet">
         ///   <item>Modifier keys (Shift, Ctrl, etc.) are toggled via <see cref="ToggleModifier"/>.</item>
@@ -2378,8 +2393,6 @@ namespace OnScreenKeyboard
                     return;
                 }
                 SetMode(Mode.Normal);
-                _history.Clear();
-                RefreshUndoRedoState();
                 ApplyLoadedSettings(filePath, fromLayoutKey: true);
                 return;
             }
@@ -2398,10 +2411,11 @@ namespace OnScreenKeyboard
             // the automatic space after a point is taken back inside an ellipsis, a number or an abbreviation, the French (no-break) space comes
             // before ; : ! ?, a lone English "i" becomes "I", Dutch IJ. What has to be sent around the key is asked before the key is sent.
             var prep = KeyPrep.None;
-            if (_predictor != null && !ctrl && !alt && !altGr && !string.IsNullOrEmpty(rawChar))
+            if (_predictor != null && IsTypedText(cell.Props, ctrl, alt, altGr, out bool altGrChar) && !string.IsNullOrEmpty(rawChar))
             {
                 // Without the Shift the program latched for a capital, the key would type its base character: a point is a point.
-                string unshifted = _predictor.ShiftShouldBeLatched && shift && !string.IsNullOrEmpty(cell.Props.Send) ? cell.Props.Send : null;
+                // Not for an AltGr character: Shift does not change it, and the rules must not be those of the base character.
+                string unshifted = !altGrChar && _predictor.ShiftShouldBeLatched && shift && !string.IsNullOrEmpty(cell.Props.Send) ? cell.Props.Send : null;
                 prep = _predictor.PrepareKey(rawChar, unshifted);
                 if (prep.UseUnshifted)
                 {
@@ -2468,6 +2482,7 @@ namespace OnScreenKeyboard
         private void LoadWordDatabase()
         {
             ApplyLanguageRules();      // wherever the language of the keyboard can change, the database is chosen again: so are the rules
+            if (WordDatabaseDisabledForTest) return;
             string appDir = AppDomain.CurrentDomain.BaseDirectory;
             string path   = null;
 
@@ -2563,16 +2578,30 @@ namespace OnScreenKeyboard
         /// </summary>
         private void ApplyWPTags()
         {
-            if (!WordDatabase.IsLoaded) return;
-            try
+            if (WordDatabase.IsLoaded)
             {
-                ApplyWPTagsCore();
+                try
+                {
+                    ApplyWPTagsCore();
+                }
+                catch
+                {
+                    // Never let a prediction-rendering error crash the keyboard.
+                    // The buttons simply keep showing their last state.
+                }
             }
-            catch
-            {
-                // Never let a prediction-rendering error crash the keyboard.
-                // The buttons simply keep showing their last state.
-            }
+            RefreshScanRows();
+        }
+
+        /// <summary>
+        /// Scanning visits a suggestion key only when it holds a word, so its rows are made again whenever the suggestions have been put
+        /// on the keys: also for suggestions that arrive later (after a key press, a mouse click or the loading of the word database).
+        /// </summary>
+        private void RefreshScanRows()
+        {
+            if (_scanner == null) return;
+            _scanner.SetRows(BuildScanRows());
+            RefreshScanHighlight();                   // without the step sound: the buttons themselves may be new
         }
 
         private void ApplyWPTagsCore()
@@ -2934,6 +2963,7 @@ namespace OnScreenKeyboard
         private readonly System.Diagnostics.Stopwatch _scanWatch = new();
         private long         _scanLastMs;
         private readonly Dictionary<Button, int> _scanPaint = new();   // button → 0: a key of the highlighted row, 1: the key itself, 2: the row while the back step is highlighted
+        private ScanSettings _scanSettings;                            // the settings the running scanner and hook were made with
 
         /// <summary>Scanning is switched on in the user settings.</summary>
         internal bool ScanningOn => UserSettings.Scan.Enabled;
@@ -2958,10 +2988,14 @@ namespace OnScreenKeyboard
                 return;
             }
 
+            // Already scanning with these settings (a layout key sets the mode again): the scan, the hook and what is held stay as they
+            // are. A new hook would not know of a switch that is down and would take its repeat for a new press.
+            if (_scanner != null && _scanSettings.SameAs(UserSettings.Scan)) { RefreshScanRows(); return; }
+
             if (_scanner != null) { _scanner.Changed -= OnScanChanged; _scanner.Selected -= OnScanSelected; }
             _gamepad?.Dispose(); _gamepad = null;
             _scanInput?.Uninstall();
-            var settings = UserSettings.Scan.Clone();
+            var settings = _scanSettings = UserSettings.Scan.Clone();
             _scanner = new Scanner(settings);
             _scanner.Changed  += OnScanChanged;
             _scanner.Selected += OnScanSelected;
@@ -2969,11 +3003,11 @@ namespace OnScreenKeyboard
             // The hook only queues the work: the window handles it on its own thread, outside the hook's time limit.
             _scanInput = new ScanInput(() => settings,
                 // The select switch let go: after the long press showed its ring this restarts or steps back (the ring is what the person saw).
-                press:  () => BeginInvoke((Action)(() => _scanner?.ReleaseSelect())),
-                step:   () => BeginInvoke((Action)(() => _scanner?.Step())),
+                press:  () => BeginInvoke((Action)(() => OnSwitch(() => _scanner?.ReleaseSelect()))),
+                step:   () => BeginInvoke((Action)(() => OnSwitch(() => _scanner?.Step()))),
                 escape: () => BeginInvoke((Action)PauseScanning),
                 running: () => _scanner != null && _scanner.Level != ScanLevel.Idle,
-                back:   () => BeginInvoke((Action)(() => _scanner?.BackSwitchPressed())),
+                back:   () => BeginInvoke((Action)(() => OnSwitch(() => _scanner?.BackSwitchPressed()))),
                 hold:   down => BeginInvoke((Action)(() => _scanner?.SetHolding(down))));
             _scanInput.Install();
             // A controller is looked at only when one of its buttons is a switch (a switch is a key or a button). Its buttons go through the
@@ -2991,6 +3025,23 @@ namespace OnScreenKeyboard
             _scanWatch.Restart(); _scanLastMs = 0;
             _scanTimer.Start();
             RefreshScanHighlight();
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+        private const int SW_SHOWNOACTIVATE = 4;
+
+        /// <summary>
+        /// A switch was pressed. While the keyboard is minimised the press only brings it back: nothing may be scanned or typed that
+        /// cannot be seen, and a person who has only a switch must still be able to get the keyboard back. It comes back without taking
+        /// the focus, so what is typed next still goes to the program the person is in.
+        /// </summary>
+        private void OnSwitch(Action act)
+        {
+            if (IsDisposed) return;
+            if (WindowState != FormWindowState.Minimized) { act(); return; }
+            ShowWindow(Handle, SW_SHOWNOACTIVATE);
+            ForceTopMost();
         }
 
         private void OnScanTimer(object sender, EventArgs e)
@@ -3021,7 +3072,10 @@ namespace OnScreenKeyboard
         {
             if (UserSettings.Scan.SoundOnSelect) ScanSounds.PlaySelect();
             OnKeyClick(cell);                         // the same path as a click: modifiers, word prediction, layout keys
-            _scanner?.SetRows(BuildScanRows());       // the keys may have changed (suggestions, another layout)
+            RefreshScanRows();                        // the keys may have changed (suggestions, another layout)
+            // After a selection the scan goes on from the first row, also when the key brought another keyboard: while its buttons are
+            // rebuilt there can be a moment without any key, which stops the scan.
+            if (_scanner?.Level == ScanLevel.Idle) _scanner.Start();
         }
 
         /// <summary>The keys that scanning visits: not empty, shown, not the gear button, and for suggestion keys only when they hold a word.</summary>
@@ -3675,6 +3729,9 @@ namespace OnScreenKeyboard
             // The two typing switches are the person's too: automatic capitals / spaces / language rules, and the space after a suggestion.
             if (dlg.ResultAutoTypography != UserSettings.AutoTypography)             UserSettings.SetAutoTypography(dlg.ResultAutoTypography);
             if (dlg.ResultSpaceAfterPrediction != UserSettings.SpaceAfterPrediction) UserSettings.SetSpaceAfterPrediction(dlg.ResultSpaceAfterPrediction);
+            // Start with Windows: only written when the box was changed.
+            if (dlg.ResultStartWithWindows != StartWithWindows.IsOn && !StartWithWindows.Set(dlg.ResultStartWithWindows))
+                TouchMessage.Info(this, Lang.T("startup: title"), Lang.T("startup: failed msg"));
             foreach (var b in _buttons.Values) b.Invalidate();   // e.g. the corner labels were switched on or off: nothing else changes, so nothing else would repaint
             ApplyTitlebarState();
             ForceTopMost();  // re-apply always-on-top setting immediately
@@ -3769,8 +3826,6 @@ namespace OnScreenKeyboard
             if (wiz.ShowDialog(this) == System.Windows.Forms.DialogResult.OK &&
                 !string.IsNullOrEmpty(wiz.CreatedFilePath))
             {
-                _history.Clear();
-                RefreshUndoRedoState();
                 ApplyLoadedSettings(wiz.CreatedFilePath);
             }
         }
@@ -3867,12 +3922,13 @@ namespace OnScreenKeyboard
 
         /// <summary>
         /// Opens a layout another process handed over (double-click on a .kbl while the keyboard runs): brings the keyboard
-        /// back from the taskbar and loads the file. Ignored while a dialog of this keyboard is open.
+        /// back from the taskbar, leaves Edit mode (like a layout: key) and loads the file. Ignored while a dialog of this keyboard is open.
         /// </summary>
         private void OpenLayoutFromOutside(string path)
         {
             if (IsDisposed || !Enabled) return;
             if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            SetMode(Mode.Normal);
             ApplyLoadedSettings(path);
             ForceTopMost();
         }
@@ -4156,6 +4212,8 @@ namespace OnScreenKeyboard
         /// Loads a layout file and applies it to the keyboard.
         /// Shows an error dialog if the file cannot be read or is not a valid layout.
         /// On success, rebuilds all buttons and resizes the window to match saved dimensions.
+        /// The undo / redo steps and the selected key belong to the previous keyboard and are dropped (a failed load keeps them):
+        /// undoing after a load would otherwise write the previous keyboard into the newly opened file.
         /// </summary>
         private void ApplyLoadedSettings(string path, bool fromLayoutKey = false)
         {
@@ -4170,6 +4228,11 @@ namespace OnScreenKeyboard
 
             _layout = loaded; _latchedMods.Clear(); _lockedMods.Clear();
             _currentFilePath = path;
+            _history.Clear();
+            _selectedCell = null;
+            UpdateSelectedKeyLabel();
+            RefreshToolbarEditState();
+            RefreshUndoRedoState();
             UpdateFilenameLabel();
             BackColor = _theme.BackgroundColor; Opacity = _theme.Opacity;
             ApplyTitlebarState();

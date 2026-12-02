@@ -123,15 +123,41 @@ namespace OnScreenKeyboard
         internal static List<List<GridCell>> BuildRows(IEnumerable<GridCell> scannable) =>
             scannable.GroupBy(c => c.Row).OrderBy(g => g.Key).Select(g => g.OrderBy(c => c.Col).ToList()).Where(r => r.Count > 0).ToList();
 
-        /// <summary>Replaces the keys (the layout or the word suggestions changed). A running scan stays where it is when it still can.</summary>
+        /// <summary>
+        /// Replaces the keys (the layout or the word suggestions changed). A running scan stays on the row and key it is on when they are
+        /// still there, also when a row above or a key before them comes or goes; the first row stays the first row (where a scan starts).
+        /// When the row whose keys are being scanned has gone, the scan goes back to the rows. <see cref="Changed"/> only when what is
+        /// highlighted is no longer the same.
+        /// </summary>
         internal void SetRows(List<List<GridCell>> rows)
         {
+            var level = Level; var shownRow = CurrentRow.ToList(); var shownKey = CurrentKey; bool onBack = OnBack;
             _rows = rows ?? new();
             if (Level == ScanLevel.Idle) return;
             if (_rows.Count == 0) { Stop(); return; }
-            if (Row >= _rows.Count) Row = 0;
-            if (Level == ScanLevel.Keys && Index >= ItemsInRow) Index = 0;
-            Changed?.Invoke();
+
+            if (Level == ScanLevel.Keys || Row > 0)
+            {
+                int at = _rows.FindIndex(r => r.Any(shownRow.Contains));
+                if (at >= 0) Row = at;
+                else
+                {
+                    if (Row >= _rows.Count || Level == ScanLevel.Keys) Row = 0;
+                    if (Level == ScanLevel.Keys)       // never go on among the keys of a row the person did not choose
+                    {
+                        Level = ScanLevel.Rows; Index = 0; Passes = 0; _backwards = false;
+                        BeginItem(true);
+                    }
+                }
+            }
+            if (Level == ScanLevel.Keys)
+            {
+                int key = shownKey == null ? -1 : _rows[Row].IndexOf(shownKey);
+                if (onBack) Index = _rows[Row].Count;
+                else if (key >= 0) Index = key;
+                else if (Index >= _rows[Row].Count) Index = 0;
+            }
+            if (Level != level || OnBack != onBack || CurrentKey != shownKey || !CurrentRow.SequenceEqual(shownRow)) Changed?.Invoke();
         }
 
         /// <summary>

@@ -69,6 +69,9 @@ namespace OnScreenKeyboard
         internal bool ResultAutoTypography       { get; private set; } = UserSettings.AutoTypography;
         internal bool ResultSpaceAfterPrediction { get; private set; } = UserSettings.SpaceAfterPrediction;
 
+        /// <summary>"Start with Windows" (General): a setting of this Windows user, held by Windows itself (see <see cref="StartWithWindows"/>).</summary>
+        internal bool ResultStartWithWindows     { get; private set; } = StartWithWindows.IsOn;
+
         /// <summary>Set when Save or Save As closed the dialog: the caller copies the results and then saves the layout file.</summary>
         public KeyboardFileAction FileAction { get; private set; } = KeyboardFileAction.None;
 
@@ -99,7 +102,7 @@ namespace OnScreenKeyboard
         private readonly List<string> _keyboardLanguages = new List<string>();  // language tags of its rows
         private TouchStepper      _stpOpacity;
         private ColorChip         _chipBackground;
-        private TouchCheckBox     _chkAlwaysOnTop, _chkHideTitlebar, _chkFrenchSpacing, _chkAutoTypography, _chkSpaceAfterPrediction;
+        private TouchCheckBox     _chkAlwaysOnTop, _chkHideTitlebar, _chkFrenchSpacing, _chkAutoTypography, _chkSpaceAfterPrediction, _chkStartWithWindows;
         private FluentButton      _btnSaveFile, _btnSaveAsFile, _btnLoadFile, _btnExportText, _btnReset;
 
         // ── Controls: Accessibility ──────────────────────────────────
@@ -309,6 +312,11 @@ namespace OnScreenKeyboard
             SetTip(_cmbToolbarTheme, () => Lang.T("tip: Theme"));
             AddRow(t, () => Lang.T("Theme"), _cmbToolbarTheme, fill: false);
             _cmbToolbarTheme.Anchor = AnchorStyles.Left | AnchorStyles.Right;   // same width as the language chooser at every window width
+
+            // Also the person's: a setting of Windows for this user, not part of a keyboard file.
+            _chkStartWithWindows = NewCheck(() => Lang.T("Start with Windows"));
+            SetTip(_chkStartWithWindows, () => Lang.T("tip: Start with Windows"));
+            AddWideRow(t, OptionStack(_chkStartWithWindows), fill: false);
 
             AddLayoutFileRows(t);
         }
@@ -674,6 +682,7 @@ namespace OnScreenKeyboard
                 _chkWPLearning.Checked = m.WordLearningEnabled;
                 _chkAutoTypography.Checked       = UserSettings.AutoTypography;         // the person's own, not part of a layout file
                 _chkSpaceAfterPrediction.Checked = UserSettings.SpaceAfterPrediction;
+                _chkStartWithWindows.Checked     = StartWithWindows.IsOn;
                 FillDatabaseChooser(m.WordDatabase);
             }
             finally { _loading = false; }
@@ -1035,6 +1044,7 @@ namespace OnScreenKeyboard
             ResultFrenchSpacingOn          = _chkFrenchSpacing.Enabled ? _chkFrenchSpacing.Checked : (bool?)null;
             ResultAutoTypography           = _chkAutoTypography.Checked;
             ResultSpaceAfterPrediction     = _chkSpaceAfterPrediction.Checked;
+            ResultStartWithWindows         = _chkStartWithWindows.Checked;
             StoreInfoTexts();
             ResultMeta.Titles       = new Dictionary<string, string>(_titles, StringComparer.OrdinalIgnoreCase);
             ResultMeta.Descriptions = new Dictionary<string, string>(_descriptions, StringComparer.OrdinalIgnoreCase);

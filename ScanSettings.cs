@@ -63,6 +63,23 @@ namespace OnScreenKeyboard
 
         internal ScanSettings Clone() => (ScanSettings)MemberwiseClone();
 
+        /// <summary>
+        /// Whether the key <paramref name="vk"/> is the switch <paramref name="configured"/>. A window reports Shift, Ctrl and Alt without
+        /// a side (0x10, 0x11, 0x12; that is what choosing a switch stores), the keyboard hook reports the left or right key (0xA0…0xA5):
+        /// a code without a side is both keys, a left or right code (written by hand in user.xml) only that one.
+        /// </summary>
+        internal static bool IsSwitch(int configured, int vk) =>
+            configured == vk || configured switch
+            {
+                0x10 => vk is 0xA0 or 0xA1,
+                0x11 => vk is 0xA2 or 0xA3,
+                0x12 => vk is 0xA4 or 0xA5,
+                _    => false,
+            };
+
+        /// <summary>Whether two switch codes have a key in common (Ctrl and left Ctrl do, left and right Ctrl do not).</summary>
+        internal static bool SameSwitch(int a, int b) => IsSwitch(a, b) || IsSwitch(b, a);
+
         /// <summary>Brings every value inside its range (a hand-edited or damaged file must not give a scan that never moves).</summary>
         internal void Clamp()
         {
@@ -72,9 +89,9 @@ namespace OnScreenKeyboard
             IgnoreRepeatMs = Math.Clamp(IgnoreRepeatMs, 0, MaxIgnoreMs);
             if (SelectKey <= 0 || SelectKey == VkEscape) SelectKey = VkF8;
             if (StepKey   <= 0 || StepKey   == VkEscape) StepKey   = VkF9;
-            if (StepKey == SelectKey) StepKey = SelectKey == VkF9 ? VkF8 : VkF9;
+            if (SameSwitch(StepKey, SelectKey)) StepKey = SelectKey == VkF9 ? VkF8 : VkF9;
             BackHoldMs = Math.Clamp(BackHoldMs, MinBackHoldMs, MaxBackHoldMs);
-            if (BackKey <= 0 || BackKey == VkEscape || BackKey == SelectKey || BackKey == StepKey) BackKey = new[] { VkF10, VkF7, VkF8, VkF9 }.First(k => k != SelectKey && k != StepKey);
+            if (BackKey <= 0 || BackKey == VkEscape || SameSwitch(BackKey, SelectKey) || SameSwitch(BackKey, StepKey)) BackKey = new[] { VkF10, VkF7, VkF8, VkF9 }.First(k => k != SelectKey && k != StepKey);
             if (RowColor.IsEmpty) RowColor = new ScanSettings().RowColor;
             if (KeyColor.IsEmpty) KeyColor = new ScanSettings().KeyColor;
             if (BackColor.IsEmpty) BackColor = new ScanSettings().BackColor;

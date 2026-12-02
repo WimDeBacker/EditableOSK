@@ -164,6 +164,13 @@ namespace OnScreenKeyboard
         // when that key shows the mark was inside a number, an ellipsis or an abbreviation, the space is taken away again (PrepareKey).
         private char   _autoSpaceMark;
         private string _autoSpaceToken = "";
+        private bool   _autoSpaceLoneI;      // …and at that mark the lone English "i" was made "I": taken back if an abbreviation goes on (i.e.)
+        private bool   _autoSpaceFrench;     // …and a French space went before that mark: taken back if it turns out to be a drive letter's colon
+        private bool   _frenchPending;       // PrepareKey asked for a French space before the key that is about to be sent
+
+        // The last key was an opening character; the token being typed started right after one: "(i)" is a list marker, not the word "I".
+        private bool   _justOpened;
+        private bool   _tokenAfterOpening;
 
         // The last key was a space typed by the person (French: it is replaced by the no-break space before ; : ! ?).
         private bool   _typedSpace;
@@ -350,7 +357,9 @@ namespace OnScreenKeyboard
             if (string.IsNullOrEmpty(send)) return;
 
             // What was true before this key lasts for this key only.
-            _autoSpaceMark = '\0'; _autoSpaceToken = "";
+            _autoSpaceMark = '\0'; _autoSpaceToken = ""; _autoSpaceLoneI = false; _autoSpaceFrench = false;
+            bool frenchBefore = _frenchPending; _frenchPending = false;
+            bool afterOpening = _justOpened; _justOpened = false;
             bool ellipsisRun = _ellipsisRun; _ellipsisRun = false;
             bool lineStart   = _atLineStart; _atLineStart = false;
             _typedSpace = false;
@@ -377,6 +386,7 @@ namespace OnScreenKeyboard
                     // If the user was in the middle of typing a word and then
                     // pressed punctuation, finish that word first.
                     bool hadWord = _wordBuffer.Length > 0;
+                    bool madeI = _fixLoneI && _wordBuffer == "i";
                     FinishTypedWord();
 
                     // An opening character (« „ “ ‘ ¿ ¡ ( [ {): the word follows without a space, and it neither ends nor starts a sentence.
@@ -400,8 +410,9 @@ namespace OnScreenKeyboard
                         return;
                     }
 
-                    // The characters of an address that are not sentence marks: "@" and "/" belong to the token.
-                    if (c == '@' || c == '/')
+                    // The characters of an address that are not sentence marks: "@" and "/" belong to the token, and inside an address the
+                    // other characters it is written with too (so that a "?" further on is still known to follow an address).
+                    if (c == '@' || c == '/' || ("_~%=&#".IndexOf(c) >= 0 && LanguageRules.IsWebOrMailAddress(_token)))
                     {
                         _token += c;
                         _nextWordUpper = false;
@@ -447,6 +458,8 @@ namespace OnScreenKeyboard
                     {
                         _autoSpaceMark  = c;
                         _autoSpaceToken = tokenAtMark;
+                        _autoSpaceLoneI = madeI;
+                        _autoSpaceFrench = frenchBefore;
                     }
                     _token = "";
 
@@ -469,6 +482,7 @@ namespace OnScreenKeyboard
                 {
                     if (_lastActionWasPrediction) _token = "";      // after a chosen suggestion and its space a new token begins
                     _lastActionWasPrediction = false;
+                    if (_token.Length == 0) _tokenAfterOpening = afterOpening;
                     _token += c;
 
                     // Check BEFORE any state changes whether the user pressed Shift
@@ -727,6 +741,7 @@ namespace OnScreenKeyboard
         private void OnOpeningChar(char c)
         {
             _token = "";
+            _justOpened = true;
             if (_autoTypography && c == '«' && FrenchSpacing != FrenchSpacing.Off) InjectSend?.Invoke(LanguageRules.NoBreakSpace.ToString());
             if (_nextWordUpper && _atSentenceStart && !_sentenceFirstWordDone)
             {
@@ -746,7 +761,7 @@ namespace OnScreenKeyboard
 
         private struct Decision
         {
-            public bool Matched, Cancel, Ellipsis, FixI, ForceUpper, RetractAuto;
+            public bool Matched, Cancel, Ellipsis, FixI, ForceUpper, RetractAuto, French;
             public int Backspaces;
             public string Before;
         }
@@ -771,6 +786,7 @@ namespace OnScreenKeyboard
             else if (d.Matched && d.Cancel && _shiftLatched && unshifted != null && unshifted != sent && sent.Length == 1 && char.IsLetter(sent[0]))
                 unlatch = true;                       // a letter that goes on after the point is not a capital
 
+            _frenchPending = d.French;
             if (!d.Matched) return KeyPrep.None;
             if (d.RetractAuto) { _token = _autoSpaceToken + _autoSpaceMark; _autoSpaceMark = '\0'; _autoSpaceToken = ""; }
             if (d.Cancel)   CancelSentenceStart();
@@ -788,7 +804,9 @@ namespace OnScreenKeyboard
             char c = enter ? '\n' : key[0];
 
             // English: a lone "i" becomes "I" when its word ends (a space, Enter or a mark; also before the apostrophe of i'm, i'll).
-            if (_autoTypography && Rules.Language == "en" && _wordBuffer == "i" && _token == "i" && (enter || c == ' ' || (char.IsPunctuation(c) && c != '-')))
+            // Not the list marker "(i)".
+            bool marker = _tokenAfterOpening && (c == ')' || c == ']' || c == '}');
+            if (_autoTypography && Rules.Language == "en" && _wordBuffer == "i" && _token == "i" && !marker && (enter || c == ' ' || (char.IsPunctuation(c) && c != '-')))
             { d.Matched = true; d.FixI = true; d.Backspaces = 1; d.Before = "I"; }
             if (enter) return d;
 
@@ -797,8 +815,9 @@ namespace OnScreenKeyboard
             {
                 char m = _autoSpaceMark; string t = _autoSpaceToken;
                 bool isHttp = t.Equals("http", StringComparison.OrdinalIgnoreCase) || t.Equals("https", StringComparison.OrdinalIgnoreCase);
-                bool retract =
-                    (m == '.' && c == '.')                                                                                  // wait... (an ellipsis)
+                bool drive = m == ':' && (c == '\\' || c == '/') && t.Length == 1 && char.IsAsciiLetter(t[0]);         // C:\
+                bool retract = drive
+                    || (m == '.' && c == '.')                                                                                  // wait... (an ellipsis)
                     || (char.IsDigit(c) && (m == '.' || m == ',' || m == ':') && t.Length > 0 && char.IsDigit(t[^1]))      // 3,5   10:30   12.03.2026
                     || (m == ':' && c == '/' && isHttp)                                                                     // https://
                     || (m == '.' && char.IsLetter(c) && Rules.ContinuesAbbreviation(t + "." + c));                          // o.a.   e.g.   p.ex.
@@ -806,6 +825,10 @@ namespace OnScreenKeyboard
                 {
                     d.Matched = true; d.RetractAuto = true; d.Cancel = true; d.Backspaces += 1;
                     d.Ellipsis = m == '.' && c == '.';
+                    // The point was that of an abbreviation after all (i.e.): the "I" made of its first letter goes back to "i".
+                    if (_autoSpaceLoneI && m == '.' && char.IsLetter(c)) { d.Backspaces += 2; d.Before = "i."; }
+                    // A drive letter's colon: the French space before it goes too.
+                    if (drive && _autoSpaceFrench) { d.Backspaces += 2; d.Before = ":"; }
                 }
             }
 
@@ -814,11 +837,13 @@ namespace OnScreenKeyboard
             // The space after a chosen suggestion goes before punctuation (as KeyboardForm always did); not before an opening character.
             if (!d.RetractAuto && isMark && !LanguageRules.IsOpening(c) && _lastActionWasPrediction) { d.Matched = true; d.Backspaces += 1; }
 
-            // French: a (no-break) space before ; : ! ? and », in place of a space the person typed. Not in "10:30" or "https:".
-            string fs = _autoTypography ? LanguageRules.FrenchSpaceBefore(c, FrenchSpacing) : "";
+            // French: a (no-break) space before ; : ! ? and », in place of a space the person typed. Not in "10:30" or "https:", nor inside a
+            // web or e-mail address.
+            string fs = _autoTypography && !LanguageRules.IsWebOrMailAddress(_token) ? LanguageRules.FrenchSpaceBefore(c, FrenchSpacing) : "";
             if (fs.Length > 0 && !_atLineStart && !(c == ':' && _token.Length > 0 && (char.IsDigit(_token[^1]) || _token.Equals("http", StringComparison.OrdinalIgnoreCase) || _token.Equals("https", StringComparison.OrdinalIgnoreCase))))
             {
                 d.Matched = true;
+                d.French = true;
                 if (_typedSpace) d.Backspaces += 1;
                 d.Before += fs;
             }

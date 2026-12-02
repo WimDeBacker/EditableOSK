@@ -154,6 +154,33 @@ namespace OnScreenKeyboard
                 Assert(sc.Level == ScanLevel.Idle, "no keys left: scanning stops");
                 sc.Press(); Assert(sc.Level == ScanLevel.Idle, "…and cannot start");
             }
+            { // suggestions arrive or go while scanning: a row above, or a key before the highlighted one
+                var wp = ScanCell(0, 0, "w"); var a = ScanCell(1, 0, "a"); var b = ScanCell(1, 1, "b"); var c = ScanCell(2, 0, "c"); var d = ScanCell(2, 1, "d");
+                List<List<GridCell>> Of(params GridCell[] cells) => Scanner.BuildRows(cells);
+                var sc = new Scanner(Auto()); int changes = 0;
+                sc.SetRows(Of(a, b, c, d)); sc.Changed += () => changes++;
+                sc.Press();
+                sc.SetRows(Of(a, b, c, d));
+                Assert(changes == 1, "the same keys again: nothing changes (no second step sound)");
+                sc.SetRows(Of(wp, a, b, c, d));
+                Assert(sc.Row == 0 && sc.CurrentRow.Single() == wp && changes == 2, "on the first row a new row on top is the one highlighted: a scan starts at the top");
+                sc.Tick(1500); sc.Tick(1000);
+                Assert(sc.CurrentRow[0] == c, "(on the c d row)");
+                changes = 0;
+                sc.SetRows(Of(a, b, c, d));
+                Assert(sc.Row == 1 && sc.CurrentRow[0] == c && changes == 0, "a row above goes: the highlight stays on its row");
+                sc.Press(); sc.Tick(1500);
+                Assert(sc.CurrentKey == d, "(on the key d)");
+                sc.SetRows(Of(wp, a, b, d));
+                Assert(sc.Level == ScanLevel.Keys && sc.CurrentKey == d && sc.Row == 2, "a row comes above and a key before goes: still on the same key");
+                sc.SetRows(Of(wp, a, b));
+                Assert(sc.Level == ScanLevel.Rows && sc.Row == 0, "the row being scanned goes: back to the rows, not on among other keys");
+                var st = Auto(); st.BackStep = true;
+                var back = new Scanner(st); back.SetRows(Of(c, d)); back.Press(); back.Tick(400); back.Press(); back.Tick(1500); back.Tick(1000);
+                Assert(back.OnBack, "(on the back step)");
+                back.SetRows(Of(c));
+                Assert(back.OnBack, "a key goes: the back step stays highlighted");
+            }
             { Assert(Make(Auto(), null).CurrentKey == null && Make(Auto()).CurrentRow.Count == 0, "idle: nothing is highlighted"); }
 
             Section("Scanning — one level back (back step, back switch, long press)");
@@ -379,6 +406,144 @@ namespace OnScreenKeyboard
                 Assert(!inp.Handle(0x20, false, false), "uninstalling forgets the keys that were held");
                 ScanInput.HookDisabledForTest = true;
                 Assert(!inp.Install() && !inp.Installed, "the tests never set the system-wide hook");
+            }
+
+            Section("Scanning — the rows follow the word suggestions");
+            {
+                string work = Path.Combine(Path.GetTempPath(), "osk_scanrows_" + Guid.NewGuid().ToString("N"));
+                string savedData = UserData.DirectoryOverride, savedLang = Lang.CurrentCode;
+                var savedLanguageOf = GroupNames.KeyboardLanguage;
+                bool savedLight = ToolbarButton.IsLightTheme;
+                KeyboardForm f = null;
+                try
+                {
+                    Directory.CreateDirectory(work);
+                    UserData.DirectoryOverride = work; UserSettings.Reset();
+                    KeyboardForm.WordDatabaseDisabledForTest = true;
+                    string path = Path.Combine(work, "k.kbl");
+                    SettingsManager.SaveSettings(KeyLayout.BuildDefaultQwerty(), new VisualTheme(), new WindowState(), new LayoutMeta(), path);
+                    f = new KeyboardForm(path);
+                    const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+                    var stale = new Scanner(new ScanSettings { Enabled = true });
+                    var old = ScanCell(0, 0, "old");
+                    stale.SetRows(Scanner.BuildRows(new[] { old }));
+                    typeof(KeyboardForm).GetField("_scanner", hidden).SetValue(f, stale);
+                    // Suggestions are put on the keys here, whatever brought them: a key press, a click or the loaded word database.
+                    typeof(KeyboardForm).GetMethod("ApplyWPTags", hidden).Invoke(f, null);
+                    Assert(!stale.Rows.Any(r => r.Contains(old)), "putting the suggestions on the keys makes the scan rows again");
+                    typeof(KeyboardForm).GetField("_scanner", hidden).SetValue(f, null);
+
+                    // A layout key sets Normal mode again while in Normal mode: the scan must not be started anew.
+                    ScanInput.HookDisabledForTest = true;
+                    var on = new ScanSettings { Enabled = true };
+                    UserSettings.SetScan(on);
+                    _ = f.Handle;
+                    f.UpdateScanning();
+                    var running = f.CurrentScanner;
+                    var setMode = typeof(KeyboardForm).GetMethod("SetMode", hidden);
+                    object Mode(string name) => Enum.Parse(setMode.GetParameters()[0].ParameterType, name);
+                    setMode.Invoke(f, new[] { Mode("Normal") });
+                    Assert(running != null && ReferenceEquals(f.CurrentScanner, running), "Normal mode again: the same scanner (and hook) go on");
+                    var slower = on.Clone(); slower.ScanMs += 100;
+                    UserSettings.SetScan(slower);
+                    f.UpdateScanning();
+                    Assert(f.CurrentScanner != null && !ReferenceEquals(f.CurrentScanner, running), "other settings: a new scanner");
+                    setMode.Invoke(f, new[] { Mode("Edit") });
+                    Assert(f.CurrentScanner == null, "Edit mode: no scanning");
+                    setMode.Invoke(f, new[] { Mode("Normal") });
+                    Assert(f.CurrentScanner != null, "…and back in Normal mode it is armed again");
+                    UserSettings.SetScan(new ScanSettings());
+                    f.UpdateScanning();
+
+                    // Minimised: a switch press brings the keyboard back and does nothing else.
+                    var onSwitch = typeof(KeyboardForm).GetMethod("OnSwitch", hidden);
+                    int acted = 0;
+                    Action act = () => acted++;
+                    onSwitch.Invoke(f, new object[] { act });
+                    Assert(acted == 1, "a switch press acts on the scan");
+                    f.Opacity = 0;                                      // bringing it back shows the window: keep that unseen
+                    f.WindowState = System.Windows.Forms.FormWindowState.Minimized;
+                    onSwitch.Invoke(f, new object[] { act });
+                    Assert(acted == 1, "minimised: the press does not reach the scan (nothing unseen is selected or typed)");
+                }
+                finally
+                {
+                    if (f != null) { _ = f.Handle; f.Close(); f.Dispose(); }
+                    SendKeysHelper.SetUiControl(null);
+                    KeyboardForm.WordDatabaseDisabledForTest = false;
+                    GroupNames.KeyboardLanguage = savedLanguageOf;
+                    ToolbarButton.IsLightTheme = savedLight;
+                    UserData.DirectoryOverride = savedData; UserSettings.Reset();
+                    Lang.Load(savedLang);
+                    try { Directory.Delete(work, true); } catch { }
+                }
+            }
+
+            Section("Scanning — Shift, Ctrl and Alt as switches");
+            {
+                // The window reports a modifier without a side (what choosing stores), the hook the left or right key.
+                foreach (var (chosen, left, right) in new[] { (Keys.ShiftKey, 0xA0, 0xA1), (Keys.ControlKey, 0xA2, 0xA3), (Keys.Menu, 0xA4, 0xA5) })
+                {
+                    ScanSettings picked;
+                    using (var d = new ScanSettingsDialog(new ScanSettings()))
+                    {
+                        d.BeginCapture(1);
+                        d.TryCapture(chosen);
+                        picked = d.Result;
+                    }
+                    int press = 0;
+                    var inp = new ScanInput(() => picked, () => press++, () => { }, () => { });
+                    foreach (int vk in new[] { left, right })
+                    {
+                        press = 0;
+                        Assert(inp.Handle(vk, true, false) && inp.Handle(vk, true, false) && press == 1 && inp.Handle(vk, false, false) && !inp.Handle(vk, false, false),
+                            $"{chosen} chosen as the switch: key 0x{vk:X} acts once, its repeat and key-up are taken");
+                    }
+                    press = 0;
+                    Assert(inp.Handle(left, true, false) && inp.Handle(right, true, false) && press == 1 && inp.Handle(left, false, false) && inp.Handle(right, false, false),
+                        $"…both {chosen} keys held together are one press");
+                    picked.SelectOnRelease = true; press = 0;
+                    Assert(inp.Handle(left, true, false) && inp.Handle(right, true, false) && inp.Handle(left, false, false) && press == 0
+                        && inp.Handle(right, false, false) && press == 1, "…on release: one press, when the last of the two is let go");
+                    Assert(!inp.Handle(left, true, true) && !inp.Handle(0x41, true, false), "…a key this program sends and other keys pass");
+                }
+
+                var two = new ScanSettings { TwoSwitch = true, BackSwitch = true, SelectKey = 0xA2, StepKey = 0xA3, BackKey = 0x10 };   // written by hand in user.xml
+                two.Clamp();
+                Assert(two.SelectKey == 0xA2 && two.StepKey == 0xA3 && two.BackKey == 0x10, "left Ctrl and right Ctrl written by hand stay two switches");
+                int sel = 0, stp = 0, bck = 0;
+                var inp2 = new ScanInput(() => two, () => sel++, () => stp++, () => { }, null, () => bck++);
+                Assert(inp2.Handle(0xA2, true, false) && inp2.Handle(0xA2, false, false) && sel == 1 && stp == 0, "…the left code is the left key only");
+                Assert(inp2.Handle(0xA3, true, false) && inp2.Handle(0xA3, false, false) && sel == 1 && stp == 1, "…the right code the right key only");
+                Assert(inp2.Handle(0xA1, true, false) && inp2.Handle(0xA1, false, false) && bck == 1, "…and Shift as the back switch");
+                var clash = new ScanSettings { SelectKey = 0xA2, StepKey = 0x11 };
+                clash.Clamp();
+                Assert(clash.StepKey != 0x11, "Ctrl and left Ctrl are not two switches");
+                using (var d = new ScanSettingsDialog(new ScanSettings { SelectKey = 0xA2 }))
+                {
+                    d.BeginCapture(2);
+                    Assert(d.TryCapture(Keys.ControlKey) && d.Result.StepKey != 0x11, "…and the window refuses it as the second");
+                }
+
+                // AltGr: Windows sends an extra left Ctrl (scan code 0x21D) before the right Alt.
+                const int Fake = ScanInput.AltGrCtrlScanCode;
+                var ctrl = new ScanSettings { SelectKey = 0x11 };
+                int n = 0;
+                var inp3 = new ScanInput(() => ctrl, () => n++, () => { }, () => { });
+                Assert(!inp3.Handle(0xA2, true, false, Fake) && !inp3.Handle(0xA5, true, false) && !inp3.Handle(0xA2, false, false, Fake) && !inp3.Handle(0xA5, false, false) && n == 0,
+                    "Ctrl as the switch: AltGr is typed as before (both its keys pass, no press)");
+                Assert(inp3.Handle(0xA2, true, false, 0x1D) && n == 1 && inp3.Handle(0xA2, false, false, 0x1D), "…a real Ctrl is the switch");
+                var altSw = new ScanSettings { SelectKey = 0x12 };
+                n = 0;
+                var inp4 = new ScanInput(() => altSw, () => n++, () => { }, () => { });
+                Assert(inp4.Handle(0xA2, true, false, Fake) && inp4.Handle(0xA5, true, false) && n == 1 && inp4.Handle(0xA2, false, false, Fake) && inp4.Handle(0xA5, false, false)
+                    && !inp4.Handle(0xA2, false, false, Fake), "Alt as the switch: AltGr is one press and both its keys are taken, down and up");
+                using (var d = new ScanSettingsDialog(new ScanSettings()))
+                {
+                    d.BeginCapture(1);
+                    Assert(d.TryCapture(Keys.ControlKey, altGrFollows: true) && d.TryCapture(Keys.Menu) && d.Result.SelectKey == 0x12,
+                        "choosing AltGr: its extra Ctrl is passed over, Alt is chosen");
+                }
             }
 
             Section("Scanning — sounds");

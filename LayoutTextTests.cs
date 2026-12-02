@@ -50,7 +50,9 @@ namespace OnScreenKeyboard
             foreach (var (text, label, send) in new[] {
                 ("[ctrl+c]", "Ctrl+C", "^c"), ("[alt+f4]", "Alt+F4", "%{F4}"), ("[ctrl+shift+esc]", "Ctrl+Shift+Esc", "^+{ESC}"),
                 ("[win+d]", "Win+D", "win:d"), ("[win+shift+s]", "Win+Shift+S", "win:+s"), ("[Ctrl+Alt+Del]", "Ctrl+Alt+Del", "^%{DELETE}"),
-                ("[shift+tab]", "Shift+⇥", "+{TAB}"), ("[ctrl++]", "Ctrl++", "^{+}"), ("[control+z]", "Ctrl+Z", "^z") })
+                ("[shift+tab]", "Shift+⇥", "+{TAB}"), ("[ctrl++]", "Ctrl++", "^{+}"), ("[control+z]", "Ctrl+Z", "^z"),
+                ("[ctrl+space]", "Ctrl+Space", "^ "), ("[alt+space]", "Alt+Space", "% "), ("[ctrl+shift+space]", "Ctrl+Shift+Space", "^+ "),
+                ("[win+space]", "Win+Space", "win:{SPACE}") })
             {
                 var k = TextKey(text);
                 Assert(k.Label == label && k.Send == send, $"{text} is the shortcut {label} (sends '{send}'; it is '{k.Label}' / '{k.Send}')");
@@ -59,6 +61,8 @@ namespace OnScreenKeyboard
             Assert(TextKey("[+]").Label == "+" && TextKey("[ctrl+]").Label == "ctrl+" && TextKey("[ctrl+ctrl+c]").Label == "ctrl+ctrl+c" && TextKey("[x+c]").Label == "x+c",
                 "text that is not a shortcut stays text (a lone +, a missing key, a modifier twice, an unknown modifier)");
             Assert(TextKey("\"ctrl+c\"").Label == "ctrl+c", "…and quoted text is never a shortcut");
+            Assert(Shortcut.Format("Ctrl+Space", "^ ") == "ctrl+space" && Shortcut.Format("Win+Space", "win:{SPACE}") == "win+space",
+                "a Space shortcut (also one recorded in the Key Editor) is written back as [ctrl+space] / [win+space]");
 
             // ── Layout switch and the all-layers form ──
             { var k = TextKey("[layout:Scanning Cijfers.kbl]"); Assert(k.Label == "Scanning Cijfers" && k.Send == "layout:Scanning Cijfers.kbl", "[layout:file] switches to a layout file (the label is the file name)"); }

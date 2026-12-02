@@ -184,13 +184,21 @@ Name: "{autodesktop}\{#AppName}";   Filename: "{app}\{#AppExeName}"; \
     IconFilename: "{app}\icons\onscreenkeyboard.ico"; \
     Tasks: desktopicon
 
-; Startup folder (optional task)
-Name: "{commonstartup}\{#AppName}"; Filename: "{app}\{#AppExeName}"; \
-    Tasks: startup
+; ── [InstallDelete] ──────────────────────────────────────────────────────────
+
+[InstallDelete]
+; Earlier versions started the program with a shortcut in the Startup folder of all users. It would start a second keyboard next to
+; the entry the program writes now, and the program itself could not switch it off.
+Type: files; Name: "{commonstartup}\{#AppName}.lnk"
 
 ; ── [Run] ────────────────────────────────────────────────────────────────────
 
 [Run]
+; Start with Windows (optional task): the program writes the entry itself, the same one as the check box under Edit Keyboard ›
+; General, for the user who started the installation (not for the account that gave the administrator rights).
+Filename: "{app}\{#AppExeName}"; Parameters: "--start-with-windows"; \
+    Flags: runasoriginaluser; Tasks: startup
+
 ; Offer to launch the app after installation
 Filename: "{app}\{#AppExeName}"; \
     Description: "{cm:LaunchProgram,{#AppName}}"; \
@@ -327,6 +335,10 @@ var
   Msg:    String;
 begin
   if CurUninstallStep <> usPostUninstall then Exit;
+
+  { "start with Windows" of the user who runs the uninstaller: nothing is left to start. }
+  RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', '{#AppShortName}');
+  RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run', '{#AppShortName}');
 
   { (a line of this section must not start with a square bracket: Inno Setup would read it as a section tag) }
   if UninstallSilent() then

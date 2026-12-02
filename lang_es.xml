@@ -203,6 +203,10 @@
   <String key="tip: Always on top"               value="Mantener el teclado por encima de todas las demás ventanas." />
   <String key="tip: Hide title bar"              value="Ocultar la barra de título de Windows para un teclado flotante más limpio." />
   <String key="tip: Theme"               value="Claro u oscuro para la barra de herramientas y las ventanas de ajustes, o como Windows. Los colores de las teclas se eligen en Apariencia." />
+  <String key="Start with Windows"       value="Iniciar con &amp;Windows" />
+  <String key="tip: Start with Windows"  value="El teclado se abre solo cuando inicia sesión en Windows. Es un ajuste suyo, no forma parte de un archivo de teclado." />
+  <String key="startup: title"           value="Iniciar con Windows" />
+  <String key="startup: failed msg"      value="Windows no permitió cambiar este ajuste." />
   <String key="tip: Background"                  value="Color de la ventana del teclado detrás de las teclas. Haga clic para elegir." />
   <String key="tip: Save settings"               value="Aplicar los cambios y guardar el archivo de distribución." />
   <String key="tip: Save settings as"            value="Aplicar los cambios y guardar el archivo de distribución con un nombre nuevo." />

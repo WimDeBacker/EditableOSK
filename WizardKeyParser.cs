@@ -504,6 +504,8 @@ namespace OnScreenKeyboard
             string keyLabel, keySend;
             if (rest.Length == 1) { keyLabel = rest.ToUpperInvariant(); keySend = "+^%~(){}[]".IndexOf(rest[0]) >= 0 ? "{" + rest + "}" : rest; }
             else if (WizardKeyParser.LookupSend(rest) is { } k && k.Send.Length > 2 && k.Send[0] == '{') { keyLabel = k.LabelEn; keySend = k.Send; }
+            // Space sends a real space, not a token; only after the Windows key it is written {SPACE}, as the Key Editor records it.
+            else if (WizardKeyParser.LookupSend(rest) is { Send: " " } space) { keyLabel = space.LabelEn; keySend = mods[3] ? "{SPACE}" : " "; }
             else return false;
 
             string prefix = (mods[0] ? "^" : "") + (mods[1] ? "%" : "") + (mods[2] ? "+" : "");
@@ -527,7 +529,8 @@ namespace OnScreenKeyboard
             while (p < s.Length - 1 && (s[p] == '^' || s[p] == '%' || s[p] == '+'))
             { mods[s[p] == '^' ? 0 : s[p] == '%' ? 1 : 2] = true; p++; }
             string key = s[p..], name;
-            if (key.Length == 1) name = key.ToLowerInvariant();
+            if (key == " " || key == "{SPACE}") name = "space";
+            else if (key.Length == 1) name = key.ToLowerInvariant();
             else if (key.Length == 3 && key[0] == '{' && key[2] == '}') name = key[1].ToString().ToLowerInvariant();
             else name = WizardKeyParser.NameOfSend(key);
             if (name == null || (!mods[0] && !mods[1] && !mods[2] && !mods[3])) return null;

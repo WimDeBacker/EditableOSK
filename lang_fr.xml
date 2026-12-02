@@ -203,6 +203,10 @@
   <String key="tip: Always on top"               value="Garder le clavier au-dessus de toutes les autres fenêtres." />
   <String key="tip: Hide title bar"              value="Masquer la barre de titre de Windows pour un clavier flottant plus épuré." />
   <String key="tip: Theme"               value="Clair ou sombre pour la barre d’outils et les fenêtres de réglages, ou comme Windows. Les couleurs des touches se choisissent sous Affichage." />
+  <String key="Start with Windows"       value="Démarrer avec &amp;Windows" />
+  <String key="tip: Start with Windows"  value="Le clavier s’ouvre tout seul quand vous ouvrez une session Windows. C’est votre réglage personnel, pas une partie d’un fichier de clavier." />
+  <String key="startup: title"           value="Démarrer avec Windows" />
+  <String key="startup: failed msg"      value="Windows n’a pas permis de modifier ce réglage." />
   <String key="tip: Background"                  value="Couleur de la fenêtre du clavier derrière les touches. Cliquez pour choisir." />
   <String key="tip: Save settings"               value="Appliquer les modifications et enregistrer le fichier de disposition." />
   <String key="tip: Save settings as"            value="Appliquer les modifications et enregistrer le fichier de disposition sous un nouveau nom." />
