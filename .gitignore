@@ -2,10 +2,6 @@
 bin/
 obj/
 
-# Large word-frequency source — filtered version produced by
-# the external database builder before being committed.
-worddb_EN.xml
-
 # Visual Studio: caches and personal settings, recreated by the IDE.
 .vs/
 

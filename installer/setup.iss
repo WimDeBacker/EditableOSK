@@ -6,9 +6,6 @@
 ;    • Release build must be run first:
 ;        dotnet build -c Release
 ;      This produces bin\Release\net10.0-windows\ with all required files.
-;    • worddb_EN.wfq is optional (excluded from source control).
-;      Place it in bin\Release\net10.0-windows\ before compiling this script
-;      if you want English word prediction in the installer.
 ;
 ;  To build the installer:
 ;    Open this file in the Inno Setup IDE and press F9  (or Compile),
@@ -145,10 +142,8 @@ Source: "{#BuildDir}\ScanningCijfers.kbl";            DestDir: "{app}"; Flags: i
 ; Dutch — always included
 Source: "{#BuildDir}\worddb_NL.wfq";                  DestDir: "{app}"; Flags: ignoreversion
 
-; English — optional: only packed if the file exists next to this script.
-; Place worddb_EN.wfq in bin\Release\net10.0-windows\ to include it.
-Source: "{#BuildDir}\worddb_EN.wfq";  DestDir: "{app}"; \
-    Flags: ignoreversion skipifsourcedoesntexist
+; English
+Source: "{#BuildDir}\worddb_EN.wfq";                  DestDir: "{app}"; Flags: ignoreversion
 
 ; French, Italian, Spanish — made from Tatoeba and Europarl (tools\WordDbBuilder); the sources and their terms are in NOTICE_worddb.md
 Source: "{#BuildDir}\worddb_FR.wfq";                  DestDir: "{app}"; Flags: ignoreversion

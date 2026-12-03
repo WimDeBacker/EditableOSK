@@ -15,4 +15,4 @@ used commercially by others and ShareAlike would not allow that restriction on w
 A short list of vulgar words is left out of each list (`tools/WordDbBuilder/blocklist_*.txt`); it has not been read by a native speaker yet.
 
 The Dutch and English lists (`worddb_NL`, `worddb_EN`) are older; their sources are not recorded here (the Dutch one was made from a newspaper corpus,
-mostly *Wablieft*).
+mostly *Wablieft*). Of the words that follow a word, the English list keeps the 20 most frequent (the keyboard reads the first 10).
