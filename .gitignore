@@ -18,3 +18,6 @@ installer/Output/
 
 # Backups the program and editors make (File.Replace keeps the previous file as .bak).
 *.bak
+
+# Claude Code's local settings and worktrees: personal to one PC (permissions, folder paths).
+.claude/
