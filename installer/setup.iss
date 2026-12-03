@@ -14,12 +14,12 @@
 ;    Open this file in the Inno Setup IDE and press F9  (or Compile),
 ;    or run from the command line:
 ;        iscc installer\setup.iss
-;  Output: installer\Output\EditableOSK-1.0.0-Setup.exe
+;  Output: installer\Output\EditableOSK-<AppVersion>-Setup.exe
 ; ═══════════════════════════════════════════════════════════════════════════
 
 #define AppName      "Editable On-Screen Keyboard"
 #define AppShortName "EditableOSK"
-#define AppVersion   "1.0.0"
+#define AppVersion   "1.1.0"
 #define AppPublisher "Wim De Backer"
 #define AppURL       "https://github.com/WimDeBacker/EditableOSK"
 #define AppExeName   "OnScreenKeyboard.exe"

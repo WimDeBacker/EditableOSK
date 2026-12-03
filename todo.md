@@ -94,13 +94,17 @@ Nothing here is to be worked on until it shows up again or the owner decides oth
 
 ## Completed
 
-### "Start with Windows" under Edit Keyboard › General ✓ *(requested by the owner 2026-12-03; built the same day, to be tried by hand)*
+### Release 1.1.0 on GitHub ✓ *(2026-12-03)*
+
+Version 1.1.0 (`AppVersion` in `installer/setup.iss`), Release build, installer `EditableOSK-1.1.0-Setup.exe` compiled with Inno Setup 7 and published as GitHub release `v1.1.0`. New since 1.0.0: typing rules per language with two switches, Start with Windows, reset, the rearranged Edit Keyboard window, dialogs staying in front, and the fixes from the code review. The full test suite passed (5643) on the code of this release. Not code-signed.
+
+### "Start with Windows" under Edit Keyboard › General ✓ *(requested by the owner 2026-12-03; built and tried by hand the same day)*
 
 - A check box under Theme. It is the person's setting (this Windows user), not part of a keyboard file, and is written on Apply / Save only.
 - Windows holds the setting itself (`StartWithWindows`: a value under `HKCU\...\CurrentVersion\Run`, no administrator rights). The box shows what Windows will do: off when the person switched it off in Task Manager or Windows Settings, or when the entry names a program that is no longer there. A reset (Info) leaves it as it is, so someone who depends on the keyboard does not lose it at the next sign-in.
 - Installer: the "start with Windows" task now runs the program with `--start-with-windows` as the user who started the setup, so it writes the same entry. The old shortcut in the all-users Startup folder is removed on install; the uninstaller removes the entry of the user who uninstalls (other Windows users keep a dead entry, which does nothing).
 - Tests: `T_StartWithWindows`; the test run uses registry keys of its own.
-- By hand, still to do: compile the installer (no Inno Setup compiler here), install with the task ticked, and sign out and in once to see the keyboard start.
+- Tried by the owner (2026-12-03): the installer was compiled and run, and the keyboard started after signing in. It started late that time (the PC starts many programs; Windows gives no promise how soon such programs start). To be watched; a logon task in Task Scheduler is the alternative.
 
 ### Two bugs from the code review of 8 October to date ✓ *(fixed 2026-12-02, to be tried by hand)*
 
