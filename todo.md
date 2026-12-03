@@ -94,6 +94,10 @@ Nothing here is to be worked on until it shows up again or the owner decides oth
 
 ## Completed
 
+### Source files in folders ✓ *(2026-12-03)*
+
+The 86 `.cs` files that stood at the root are now in `src\` (`Forms`, `Controls`, `Core`; `Program.cs` and `DevGallery.cs` at the top), `tests\` and, for `MakeIco.cs`, `tools\`. Namespaces did not change. Changed with it: the `.csproj` (no separate `MakeIco` exclusion), `T_DialogOwners` (reads `src\`) and `CLAUDE.md`. Layouts, language files, word lists and icons stay at the root. Older entries below name files without their folder. To follow a file's history over the move: `git log --follow`.
+
 ### Release 1.1.0 on GitHub ✓ *(2026-12-03)*
 
 Version 1.1.0 (`AppVersion` in `installer/setup.iss`), Release build, installer `EditableOSK-1.1.0-Setup.exe` compiled with Inno Setup 7 and published as GitHub release `v1.1.0`. New since 1.0.0: typing rules per language with two switches, Start with Windows, reset, the rearranged Edit Keyboard window, dialogs staying in front, and the fixes from the code review. The full test suite passed (5643) on the code of this release. Not code-signed.

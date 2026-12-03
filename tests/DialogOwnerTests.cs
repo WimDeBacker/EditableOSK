@@ -22,11 +22,12 @@ namespace OnScreenKeyboard
 
             var bad = new List<string>();
             int shown = 0;
-            foreach (string file in Directory.GetFiles(dir, "*.cs"))
+            // The program's own source is under src\ (the tests are in tests\, the one-off tools in tools\).
+            foreach (string file in Directory.GetFiles(Path.Combine(dir, "src"), "*.cs", SearchOption.AllDirectories))
             {
                 string name = Path.GetFileName(file);
-                // Test code, the gallery and the icon maker open windows that nobody sees or uses.
-                if (name.EndsWith("Tests.cs") || name.StartsWith("TestRunner") || name == "DevGallery.cs" || name == "MakeIco.cs") continue;
+                // The gallery opens windows that nobody uses.
+                if (name == "DevGallery.cs") continue;
                 string text = File.ReadAllText(file);
 
                 foreach (Match m in Regex.Matches(text, @"\.ShowDialog\(\s*\)"))

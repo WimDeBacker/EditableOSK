@@ -1,5 +1,10 @@
 # EditableOSK (OnScreenKeyboard, WinForms, .NET 10)
 
+## Where the code is
+- `src\Forms` windows and dialogs, `src\Controls` the touch / Fluent controls and layout helpers, `src\Core` everything else (keys, settings, typing, words, scanning, languages); `src\Program.cs` and `src\DevGallery.cs` at the top.
+- `tests\` the test groups (compiled into the same exe). `tools\` is not part of the build.
+- Layouts (`.kbl`), `lang_*.xml`, `worddb_*.xml` and `icons\` stay at the root: the build, the installer and the program expect them there.
+
 ## Build and test
 - Build: `dotnet build -nologo -v q` in this folder.
 - Tests: the app is a WinExe, so console output is not captured by a pipe. Run it with output redirected to a file:

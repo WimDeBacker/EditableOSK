@@ -12,9 +12,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- One-off ICO assembly script — not part of the app build -->
-    <Compile Remove="MakeIco.cs" />
-    <!-- The word-list builder is a program of its own (tools\WordDbBuilder), not part of the keyboard -->
+    <!-- The app is in src\, its tests (run with the test switch of the same exe) in tests\. tools\ is not part of the keyboard:
+         the word-list builder is a program of its own and MakeIco.cs a one-off script. -->
     <Compile Remove="tools\**" />
   </ItemGroup>
 
