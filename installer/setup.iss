@@ -16,7 +16,7 @@
 
 #define AppName      "Editable On-Screen Keyboard"
 #define AppShortName "EditableOSK"
-#define AppVersion   "1.1.0"
+#define AppVersion   "1.1.1"
 #define AppPublisher "Wim De Backer"
 #define AppURL       "https://github.com/WimDeBacker/EditableOSK"
 #define AppExeName   "OnScreenKeyboard.exe"
