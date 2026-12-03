@@ -21,3 +21,6 @@ installer/Output/
 
 # Claude Code's local settings and worktrees: personal to one PC (permissions, folder paths).
 .claude/
+
+# Working notes and drafts: a private repository of its own, inside this folder.
+notes/
