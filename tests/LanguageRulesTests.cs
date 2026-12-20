@@ -150,7 +150,23 @@ namespace OnScreenKeyboard
             Section("Language rules — an ellipsis does not break the sentence (5.7.6)");
             foreach (var lang in new[] { "nl", "en", "fr", "it", "es" })
                 Assert(new TypeSim(lang).Type("wacht... ik").ToString() == "Wacht... ik", $"{lang}: three points stay together, one space after them and no capital");
-            Assert(new TypeSim("nl").Type("wacht.. ik").ToString() == "Wacht.. ik", "two points the same");
+            Assert(new TypeSim("nl").Type("wacht.. ik").ToString() == "Wacht.. Ik", "two points: the Shift is latched again (for a third point), so a word after them gets the capital");
+            {
+                // AZERTY: the point is a Shift character. One Shift for the first point; the program latches it again after the first and
+                // the second point, so that the whole ellipsis needs no other Shift, and takes it away after the third.
+                var s = new TypeSim("nl").Type("wacht.");
+                Assert(s.Latched, "after one point the Shift is latched (a new sentence)");
+                s.Type(".");
+                Assert(s.Latched && s.P.ShiftShouldBeLatched, "after two points the Shift is latched again, for the third point");
+                s.Type(".");
+                Assert(!s.Latched && !s.P.ShiftShouldBeLatched && s.ToString() == "Wacht... ", "after the third point the Shift is off and the ellipsis is together");
+                s.Type(".");
+                Assert(!s.Latched && s.ToString() == "Wacht.... ", "a fourth point: still no Shift, no capital");
+
+                // QWERTY: with the latched Shift the point key would type ">"; inside the ellipsis the point is sent without the Shift.
+                s = new TypeSim("en").Type("wait..");
+                Assert(s.Latched && s.P.PrepareKey(">", ".").UseUnshifted, "QWERTY: the third point is sent without the Shift latched after two points");
+            }
             Assert(new TypeSim("nl").Type("echt? ja").ToString() == "Echt? Ja", "a question mark still ends the sentence");
             {
                 var s = new TypeSim("nl").Type("wacht...");
@@ -177,7 +193,8 @@ namespace OnScreenKeyboard
             Assert(new TypeSim("en").Type("so am i. ok").ToString() == "So am I. Ok", "en: and before a point");
             Assert(new TypeSim("en").Type("so i.e. this").ToString() == "So i.e. this", "en: the point of 'i.e.' does not leave a capital I behind");
             Assert(new TypeSim("en").Type("i.e. this").ToString() == "I.e. this", "en: at the start of a sentence 'i.e.' keeps the capital of the sentence");
-            Assert(new TypeSim("en").Type("so am i.. ok").ToString() == "So am I.. ok", "en: an ellipsis after a lone i keeps the I");
+            Assert(new TypeSim("en").Type("so am i.. ok").ToString() == "So am I.. Ok", "en: two points after a lone i keep the I");
+            Assert(new TypeSim("en").Type("so am i... ok").ToString() == "So am I... ok", "en: an ellipsis after a lone i keeps the I");
             Assert(new TypeSim("en").Type("see (i) and [i] now").ToString() == "See (i) and [i] now", "en: the list marker (i) is not changed");
             Assert(new TypeSim("en").Type("(so am i) yes").ToString() == "(So am I) yes", "en: a lone i that ends a bracketed sentence is");
             Assert(new TypeSim("en").Type("see (i think) so").ToString() == "See (I think) so", "en: and one that starts the words in brackets");

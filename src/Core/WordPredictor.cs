@@ -178,8 +178,13 @@ namespace OnScreenKeyboard
         // Nothing has been typed since the start or the last Enter.
         private bool   _atLineStart = true;
 
-        // The point just typed continues a run of points (an ellipsis): no capital after it.
+        // The point just typed continues a run of points (an ellipsis): no capital after it once the run has three points.
         private bool   _ellipsisRun;
+
+        // How many points in a row the last key ended (0 when it was not a point). After two points the Shift is latched again as after
+        // one, so that on AZERTY (the point is a Shift character there) the third point needs no Shift of its own; the third ends the
+        // ellipsis and takes the Shift and the capital away.
+        private int    _pointRun;
 
         // Dutch: the sentence began with an apostrophe (’s ’t ’k ’n ’m): the capital goes on the word after that short form.
         private bool   _particlePending;
@@ -361,6 +366,7 @@ namespace OnScreenKeyboard
             bool frenchBefore = _frenchPending; _frenchPending = false;
             bool afterOpening = _justOpened; _justOpened = false;
             bool ellipsisRun = _ellipsisRun; _ellipsisRun = false;
+            int pointsBefore = _pointRun;    _pointRun = 0;
             bool lineStart   = _atLineStart; _atLineStart = false;
             _typedSpace = false;
 
@@ -442,9 +448,11 @@ namespace OnScreenKeyboard
                     // A point after a known abbreviation ("bv.", "o.a.") or the second and later point of an ellipsis does not end the sentence.
                     bool abbreviation = c == '.' && Rules.IsAbbreviation(tokenAtMark + ".");
                     bool ellipsis     = c == '.' && ellipsisRun;
+                    if (c == '.') _pointRun = ellipsis ? pointsBefore + 1 : 1;
 
-                    // Sentence-ending marks reset capitalisation; other marks do not.
-                    if ((c == '.' && !abbreviation && !ellipsis) || c == '!' || c == '?')
+                    // Sentence-ending marks reset capitalisation; other marks do not. Two points count as one here (the Shift is latched
+                    // again for a third point); the third and later points of an ellipsis do not end the sentence.
+                    if ((c == '.' && !abbreviation && (!ellipsis || _pointRun == 2)) || c == '!' || c == '?')
                         SetSentenceStart();
                     else
                     {
