@@ -386,6 +386,8 @@
   <String key="Export as text…"             value="Als tekst…" />
   <String key="tip: Export as text"         value="Slaat de toetsen van dit toetsenbord op als gewoon tekstbestand: één rij per regel, één toets per woord. Je kunt het met de hand aanpassen en in de wizard Nieuw toetsenbord plakken. Kleuren, groepen en instellingen staan er niet in." />
   <String key="info: language hint"         value="Deze teksten staan in de taal van het toetsenbord (Algemeen › Taal van het toetsenbord). Kies daar een andere taal om de teksten ook in die taal te schrijven." />
+  <String key="info: Program"               value="Programma" />
+  <String key="info: version"               value="Editable On-Screen Keyboard, versie {0}" />
   <String key="Reset"                       value="Herstellen" />
   <String key="info: reset hint"            value="Zet het programma terug zoals bij de allereerste start: je wordt opnieuw gevraagd naar de taal, de toetsen en de stijl. Toetsenbordbestanden die je zelf hebt bewaard blijven ongemoeid." />
   <String key="Reset the program…"          value="Programma herstellen…" />

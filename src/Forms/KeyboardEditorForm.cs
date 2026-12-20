@@ -271,6 +271,17 @@ namespace OnScreenKeyboard
             _transTexts.Add((hint, () => Lang.T("info: language hint")));
             AddWideRow(t, hint, fill: false);
 
+            // The version of the program (the one of the exe, see AppInfo).
+            AddWideRow(t, Heading(() => Lang.T("info: Program")), fill: false);
+            var version = Wrap(new Label
+            {
+                AutoSize = true, UseMnemonic = false, Font = Fluent.FontHint, BackColor = Color.Transparent, ForeColor = Fluent.TextPrimary,
+                MaximumSize = new Size(Touch.LabelMaxWidth * 3 / 2 + 60, 0), Margin = new Padding(0, 4, 0, 4),
+            });
+            version.Text = string.Format(Lang.T("info: version"), AppInfo.Version);
+            _transTexts.Add((version, () => string.Format(Lang.T("info: version"), AppInfo.Version)));
+            AddWideRow(t, version, fill: false);
+
             // Reset: the program back to its first start. The question (and what is removed) is asked by the caller once this window has closed.
             AddWideRow(t, Heading(() => Lang.T("Reset")), fill: false);
             var resetHint = Wrap(new Label

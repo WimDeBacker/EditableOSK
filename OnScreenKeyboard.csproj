@@ -9,6 +9,10 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon>icons\onscreenkeyboard.ico</ApplicationIcon>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- The version of the program: shown in Edit Keyboard › Info, and read from the exe by installer\setup.iss (one place to change).
+         No commit hash after it, so the product version of the exe is just this. -->
+    <Version>1.1.2</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 
   <ItemGroup>

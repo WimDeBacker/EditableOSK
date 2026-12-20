@@ -512,6 +512,8 @@ namespace OnScreenKeyboard
             ["Export as text…"]                 = "As text…",
             ["tip: Export as text"]             = "Saves the keys of this keyboard as a plain text file: one row per line, one key per word. You can edit it by hand and paste it into the New Keyboard wizard. Colours, groups and settings are not in it.",
             ["info: language hint"]             = "These texts are in the keyboard's language (General › Keyboard language). Choose another language there to write the texts in it as well.",
+            ["info: Program"]                   = "Program",
+            ["info: version"]                   = "Editable On-Screen Keyboard, version {0}",
             ["Reset"]                           = "Reset",
             ["info: reset hint"]                = "Puts the program back as it was at its very first start: you are asked for the language, the keys and the style again. Keyboard files you saved yourself are not touched.",
             ["Reset the program…"]              = "Reset the program…",

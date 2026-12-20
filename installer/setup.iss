@@ -16,11 +16,16 @@
 
 #define AppName      "Editable On-Screen Keyboard"
 #define AppShortName "EditableOSK"
-#define AppVersion   "1.1.2"
 #define AppPublisher "Wim De Backer"
 #define AppURL       "https://github.com/WimDeBacker/EditableOSK"
 #define AppExeName   "OnScreenKeyboard.exe"
 #define BuildDir     "..\bin\Release\net10.0-windows"
+
+; The version is read from the Release exe: it is set in one place, <Version> in OnScreenKeyboard.csproj
+#define AppVersion   GetStringFileInfo(AddBackslash(SourcePath) + BuildDir + "\" + AppExeName, "ProductVersion")
+#if AppVersion == ""
+  #error The version could not be read from the exe: run "dotnet build -c Release" first
+#endif
 
 ; ── [Setup] ─────────────────────────────────────────────────────────────────
 

@@ -383,6 +383,8 @@
   <String key="Export as text…"                  value="En texte…" />
   <String key="tip: Export as text"              value="Enregistre les touches de ce clavier dans un simple fichier texte : une ligne par rangée, un mot par touche. Vous pouvez le modifier à la main et le coller dans l’assistant Nouveau clavier. Les couleurs, les groupes et les paramètres n’y figurent pas." />
   <String key="info: language hint"              value="Ces textes sont dans la langue du clavier (Général › Langue du clavier). Choisissez-y une autre langue pour écrire aussi les textes dans cette langue." />
+  <String key="info: Program"                    value="Programme" />
+  <String key="info: version"                    value="Editable On-Screen Keyboard, version {0}" />
   <String key="Reset"                            value="Réinitialiser" />
   <String key="info: reset hint"                 value="Remet le programme dans l’état de son tout premier démarrage : la langue, les touches et le style vous sont redemandés. Les fichiers de clavier que vous avez enregistrés vous-même ne sont pas touchés." />
   <String key="Reset the program…"               value="Réinitialiser le programme…" />

@@ -383,6 +383,8 @@
   <String key="Export as text…"                  value="Esporta TXT…" />
   <String key="tip: Export as text"              value="Salva i tasti di questa tastiera come semplice file di testo: una riga per fila, una parola per tasto. Si può modificare a mano e incollare nella procedura guidata Nuova tastiera. Colori, gruppi e impostazioni non ne fanno parte." />
   <String key="info: language hint"              value="Questi testi sono nella lingua della tastiera (Generale › Lingua della tastiera). Scegliere lì un’altra lingua per scrivere i testi anche in quella lingua." />
+  <String key="info: Program"                    value="Programma" />
+  <String key="info: version"                    value="Editable On-Screen Keyboard, versione {0}" />
   <String key="Reset"                            value="Ripristina" />
   <String key="info: reset hint"                 value="Riporta il programma allo stato del suo primo avvio: lingua, tasti e stile vengono richiesti di nuovo. I file di tastiera salvati da sé non vengono toccati." />
   <String key="Reset the program…"               value="Ripristina il programma…" />
