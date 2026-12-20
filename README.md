@@ -16,15 +16,15 @@ An on-screen keyboard for Windows that you shape to the person who uses it.
 
 ## Download / Downloaden
 
-**English:** the installer of the latest version is on the [Releases page](https://github.com/WimDeBacker/EditableOSK/releases): download `EditableOSK-…-Setup.exe` under *Assets* and run it. It needs the .NET 10 Desktop Runtime (the installer tells you if it is missing).
+**English:** the installer of the latest version is on the [Releases page](https://github.com/WimDeBacker/EditableOSK/releases): download `EditableOSK-…-Setup.exe` under *Assets* and run it. It needs the .NET 10 Desktop Runtime: if that is missing, the installer downloads it from Microsoft (about 57 MB, so an internet connection is needed) and installs it for you.
 
-**Nederlands:** het installatiebestand van de laatste versie staat op de [pagina Releases](https://github.com/WimDeBacker/EditableOSK/releases): download `EditableOSK-…-Setup.exe` onder *Assets* en voer het uit. Het heeft de .NET 10 Desktop Runtime nodig (de installer meldt het als die ontbreekt).
+**Nederlands:** het installatiebestand van de laatste versie staat op de [pagina Releases](https://github.com/WimDeBacker/EditableOSK/releases): download `EditableOSK-…-Setup.exe` onder *Assets* en voer het uit. Het heeft de .NET 10 Desktop Runtime nodig: ontbreekt die, dan downloadt de installer ze van Microsoft (ongeveer 57 MB, dus een internetverbinding is nodig) en installeert ze voor u.
 
-**Français :** le programme d’installation de la dernière version se trouve sur la [page Releases](https://github.com/WimDeBacker/EditableOSK/releases) : téléchargez `EditableOSK-…-Setup.exe` sous *Assets* et lancez-le. Il nécessite le .NET 10 Desktop Runtime (le programme d’installation vous prévient s’il manque).
+**Français :** le programme d’installation de la dernière version se trouve sur la [page Releases](https://github.com/WimDeBacker/EditableOSK/releases) : téléchargez `EditableOSK-…-Setup.exe` sous *Assets* et lancez-le. Il nécessite le .NET 10 Desktop Runtime : s’il manque, le programme d’installation le télécharge depuis Microsoft (environ 57 Mo, une connexion internet est donc nécessaire) et l’installe pour vous.
 
-**Italiano:** il programma di installazione dell’ultima versione è nella [pagina Releases](https://github.com/WimDeBacker/EditableOSK/releases): scarica `EditableOSK-…-Setup.exe` sotto *Assets* ed eseguilo. Richiede .NET 10 Desktop Runtime (l’installazione ti avvisa se manca).
+**Italiano:** il programma di installazione dell’ultima versione è nella [pagina Releases](https://github.com/WimDeBacker/EditableOSK/releases): scarica `EditableOSK-…-Setup.exe` sotto *Assets* ed eseguilo. Richiede .NET 10 Desktop Runtime: se manca, il programma di installazione lo scarica da Microsoft (circa 57 MB, quindi serve una connessione a internet) e lo installa per te.
 
-**Español:** el instalador de la última versión está en la [página Releases](https://github.com/WimDeBacker/EditableOSK/releases): descargue `EditableOSK-…-Setup.exe` en *Assets* y ejecútelo. Necesita .NET 10 Desktop Runtime (el instalador le avisa si falta).
+**Español:** el instalador de la última versión está en la [página Releases](https://github.com/WimDeBacker/EditableOSK/releases): descargue `EditableOSK-…-Setup.exe` en *Assets* y ejecútelo. Necesita .NET 10 Desktop Runtime: si falta, el instalador lo descarga de Microsoft (unos 57 MB, por lo que hace falta conexión a internet) y lo instala por usted.
 
 ---
 
@@ -60,7 +60,7 @@ Ready-made keyboards: QWERTY (US, Italy, Spain), AZERTY (Belgium, France), a col
 
 ### Good to know
 
-- Windows 10 or 11 (64-bit) with the .NET 10 Desktop Runtime.
+- Windows 10 or 11 (64-bit) with the .NET 10 Desktop Runtime (the installer adds it when it is missing).
 - It cannot type into programs that run as administrator, or on the Windows sign-in screen.
 - The installer is not code-signed: Windows SmartScreen may warn ("More info", then "Run anyway").
 - The French, Italian and Spanish screens have not yet been read by native speakers; corrections are welcome.
@@ -99,7 +99,7 @@ Kant-en-klare toetsenborden: QWERTY (VS, Italië, Spanje), AZERTY (België, Fran
 
 ### Goed om te weten
 
-- Windows 10 of 11 (64-bits) met de .NET 10 Desktop Runtime.
+- Windows 10 of 11 (64-bits) met de .NET 10 Desktop Runtime (de installer voegt ze toe als ze ontbreekt).
 - Het kan niet typen in programma’s die als administrator draaien, en ook niet op het aanmeldscherm van Windows.
 - De installer is niet digitaal ondertekend: Windows SmartScreen kan waarschuwen („Meer informatie” en dan „Toch uitvoeren”).
 - De Franse, Italiaanse en Spaanse schermen zijn nog niet nagelezen door moedertaalsprekers; verbeteringen zijn welkom.
@@ -138,7 +138,7 @@ Claviers prêts à l’emploi : QWERTY (États-Unis, Italie, Espagne), AZERTY (B
 
 ### Bon à savoir
 
-- Windows 10 ou 11 (64 bits) avec le .NET 10 Desktop Runtime.
+- Windows 10 ou 11 (64 bits) avec le .NET 10 Desktop Runtime (le programme d’installation l’ajoute s’il manque).
 - Il ne peut pas écrire dans les programmes lancés en tant qu’administrateur, ni sur l’écran de connexion de Windows.
 - Le programme d’installation n’est pas signé : Windows SmartScreen peut afficher un avertissement (« Informations complémentaires », puis « Exécuter quand même »).
 - Les écrans en français, italien et espagnol n’ont pas encore été relus par des locuteurs natifs ; les corrections sont bienvenues.
@@ -177,7 +177,7 @@ Tastiere pronte: QWERTY (Stati Uniti, Italia, Spagna), AZERTY (Belgio, Francia),
 
 ### Da sapere
 
-- Windows 10 o 11 (64 bit) con .NET 10 Desktop Runtime.
+- Windows 10 o 11 (64 bit) con .NET 10 Desktop Runtime (il programma di installazione lo aggiunge se manca).
 - Non può scrivere nei programmi avviati come amministratore, né nella schermata di accesso di Windows.
 - Il programma di installazione non è firmato: Windows SmartScreen può mostrare un avviso («Ulteriori informazioni», poi «Esegui comunque»).
 - Le schermate in francese, italiano e spagnolo non sono ancora state rilette da madrelingua; le correzioni sono benvenute.
@@ -216,7 +216,7 @@ Teclados listos para usar: QWERTY (Estados Unidos, Italia, España), AZERTY (Bé
 
 ### Conviene saber
 
-- Windows 10 u 11 (64 bits) con .NET 10 Desktop Runtime.
+- Windows 10 u 11 (64 bits) con .NET 10 Desktop Runtime (el instalador lo añade si falta).
 - No puede escribir en programas que se ejecutan como administrador, ni en la pantalla de inicio de sesión de Windows.
 - El instalador no está firmado: Windows SmartScreen puede mostrar un aviso («Más información» y después «Ejecutar de todas formas»).
 - Las pantallas en francés, italiano y español aún no las han revisado hablantes nativos; las correcciones son bienvenidas.
