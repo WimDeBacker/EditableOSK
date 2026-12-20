@@ -188,6 +188,11 @@ namespace OnScreenKeyboard
                         Show(lp);
                         Save(lp, Path.Combine(outDir, $"layoutpicker_{theme}_{tag}.png"));
                     }
+                    using (var lp = TestRunner.SampleLayoutPicker())      // both parts: a changed copy, a file from elsewhere, ready-made ones
+                    {
+                        Show(lp);
+                        Save(lp, Path.Combine(outDir, $"layoutpicker_mine_{theme}_{tag}.png"));
+                    }
                     using (var f = new FirstRunDialog(new[] { ("nl", "Nederlands"), ("en", "English") }, "qwerty", "nl"))
                     {
                         Show(f);
@@ -202,6 +207,15 @@ namespace OnScreenKeyboard
                     {
                         Show(f);
                         Save(f, Path.Combine(outDir, $"reset_{theme}_{tag}.png"));
+                    }
+                    using (var f = new LearnedWordsDialog(new WordPredictionBackend
+                    {
+                        LearnedWords = () => new List<(string Word, int Count, bool IsNew)> { ("rolstoel", 12, false), ("bv", 3, true), ("ben", 2, false), ("kinesitherapeut", 1, true) },
+                        Forget = w => false,
+                    }))
+                    {
+                        Show(f);
+                        Save(f, Path.Combine(outDir, $"learnedwords_{theme}_{tag}.png"));
                     }
                 }
             }
@@ -226,7 +240,7 @@ namespace OnScreenKeyboard
                 {
                     ToolbarButton.IsLightTheme = light;
                     string theme = light ? "light" : "dark";
-                    using var d = new KeyboardEditorForm(new VisualTheme(), new WindowState(), meta, null, null, null, null, null, backend);
+                    using var d = new KeyboardEditorForm(new VisualTheme(), new WindowState(), meta, null, null, backend);
                     Show(d);
                     for (int i = 0; i < d.SectionBarAccess.Count; i++)
                     {

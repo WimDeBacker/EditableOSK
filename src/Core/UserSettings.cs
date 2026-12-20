@@ -54,7 +54,53 @@ namespace OnScreenKeyboard
         }
 
         /// <summary>For the tests: forget what was read, so the next access reads the file (or the default) again.</summary>
-        internal static void Reset() { _interfaceLanguage = null; _languageIsChoice = false; _scan = null; _frenchSpacing = null; _frenchSpacingRead = false; _autoTypography = null; _spaceAfterPrediction = null; _theme = null; }
+        internal static void Reset() { _interfaceLanguage = null; _languageIsChoice = false; _scan = null; _frenchSpacing = null; _frenchSpacingRead = false; _autoTypography = null; _spaceAfterPrediction = null; _theme = null; _recent = null; }
+
+        // ── Keyboards opened from elsewhere (todo 11.6) ─────────────────────────────────────────────────────────────────────────────
+        // Open a keyboard lists the person's folder and, under it, the keyboards they opened from other folders (a USB stick, a shared
+        // folder), newest first, so those are found again without the file dialog.
+
+        /// <summary>How many keyboards from elsewhere are remembered.</summary>
+        internal const int RecentMax = 10;
+
+        private static System.Collections.Generic.List<string> _recent;
+
+        /// <summary>The keyboards opened from elsewhere, newest first (files that are gone are still listed: the caller checks).</summary>
+        internal static System.Collections.Generic.IReadOnlyList<string> RecentKeyboards => _recent ??= LoadRecent();
+
+        /// <summary>Puts <paramref name="path"/> first in the list of keyboards from elsewhere (at most <see cref="RecentMax"/>) and saves.</summary>
+        internal static void AddRecentKeyboard(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return;
+            string full;
+            try { full = Path.GetFullPath(path); } catch { return; }
+            var list = new System.Collections.Generic.List<string>(RecentKeyboards);
+            if (list.Count > 0 && string.Equals(list[0], full, StringComparison.OrdinalIgnoreCase)) return;   // already first: nothing to write
+            list.RemoveAll(p => string.Equals(p, full, StringComparison.OrdinalIgnoreCase));
+            list.Insert(0, full);
+            if (list.Count > RecentMax) list.RemoveRange(RecentMax, list.Count - RecentMax);
+            _recent = list;
+            Save();
+        }
+
+        private static System.Collections.Generic.List<string> LoadRecent()
+        {
+            var list = new System.Collections.Generic.List<string>();
+            try
+            {
+                string path = PathOfFile;
+                if (!File.Exists(path)) return list;
+                var doc = new XmlDocument();
+                doc.Load(path);
+                foreach (XmlNode n in doc.SelectNodes("/UserSettings/Recent/File"))
+                {
+                    string p = n.Attributes?["Path"]?.Value;
+                    if (!string.IsNullOrWhiteSpace(p) && list.Count < RecentMax && !list.Contains(p, StringComparer.OrdinalIgnoreCase)) list.Add(p);
+                }
+            }
+            catch { }
+            return list;
+        }
 
         private static ScanSettings _scan;
         private static bool _languageIsChoice;     // false while the language is only the default: then the file does not fix it
@@ -261,6 +307,13 @@ namespace OnScreenKeyboard
                     w.WriteAttributeString("RowColor", (s.RowColor.ToArgb() & 0xFFFFFF).ToString("X6", CultureInfo.InvariantCulture));
                     w.WriteAttributeString("KeyColor", (s.KeyColor.ToArgb() & 0xFFFFFF).ToString("X6", CultureInfo.InvariantCulture));
                     w.WriteEndElement();
+                    var recent = RecentKeyboards;      // read what the file says before it is rewritten
+                    if (recent.Count > 0)
+                    {
+                        w.WriteStartElement("Recent");
+                        foreach (string p in recent) { w.WriteStartElement("File"); w.WriteAttributeString("Path", p); w.WriteEndElement(); }
+                        w.WriteEndElement();
+                    }
                     w.WriteEndElement();
                     w.WriteEndDocument();
                 }

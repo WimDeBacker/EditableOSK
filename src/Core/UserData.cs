@@ -60,8 +60,26 @@ namespace OnScreenKeyboard
         /// <summary>The folder the program is installed in.</summary>
         internal static string AppFolder => AppDomain.CurrentDomain.BaseDirectory;
 
-        /// <summary>The folder a layout is offered for saving in when it has no better place: the user's Documents.</summary>
+        /// <summary>The user's Documents folder.</summary>
         internal static string DocumentsFolder => Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+
+        /// <summary>
+        /// The folder for the person's own keyboards (todo 11.4): <c>Documents\EditableOSK</c> for the installed program, where a person finds
+        /// them back and a back-up of Documents takes them along. Save As and the wizard offer it; Open a keyboard lists it. A test version
+        /// (another data folder, see <see cref="Directory"/>) uses <c>Documents\EditableOSK-Dev</c>, so it never writes into the keyboards of
+        /// the installed program; a test run uses a folder inside its own data folder.
+        /// </summary>
+        internal static string KeyboardsFolder =>
+            DirectoryOverride != null ? Path.Combine(DirectoryOverride, "Keyboards")
+                                      : Path.Combine(DocumentsFolder, UsesStandardFolder ? "EditableOSK" : "EditableOSK-Dev");
+
+        /// <summary>The keyboards folder, created when it is not there yet (best effort: the path is returned either way).</summary>
+        internal static string EnsureKeyboardsFolder()
+        {
+            string folder = KeyboardsFolder;
+            try { System.IO.Directory.CreateDirectory(folder); } catch { }
+            return folder;
+        }
 
         /// <summary>The path of <paramref name="fileName"/> in the user folder; the folder is created (best effort) so the caller can write at once.</summary>
         internal static string FileFor(string fileName)
@@ -104,7 +122,22 @@ namespace OnScreenKeyboard
         /// program's own folder. Those are never written, also where the folder is writable (a build folder): a change to a loaded ready-made
         /// layout goes to the user's own settings file, so the original stays what it was and can be loaded again.
         /// </summary>
-        internal static bool MayWriteLayout(string path) => !IsInFolder(path) && CanWrite(path);
+        internal static bool MayWriteLayout(string path) => !IsInFolder(path, ReadyMadeFolder) && CanWrite(path);
+
+        /// <summary>For the tests: the folder that counts as the program's folder of ready-made keyboards (null: the program's own folder).</summary>
+        internal static string ReadyMadeFolderOverride;
+
+        /// <summary>The folder of the ready-made keyboards: the program's own folder (Program Files), which is never written.</summary>
+        internal static string ReadyMadeFolder => ReadyMadeFolderOverride ?? AppFolder;
+
+        /// <summary>True when <paramref name="path"/> is one of the ready-made keyboards (a file in the program's own folder).</summary>
+        internal static bool IsReadyMade(string path) => !string.IsNullOrEmpty(path) && IsInFolder(path, ReadyMadeFolder);
+
+        /// <summary>
+        /// The person's changed copy of the ready-made keyboard <paramref name="readyMade"/>: the file of the same name in the keyboards folder
+        /// (todo 11.5). It does not have to exist.
+        /// </summary>
+        internal static string OwnCopyPath(string readyMade) => Path.Combine(KeyboardsFolder, Path.GetFileName(readyMade));
 
         /// <summary>
         /// One-time move from earlier versions, which wrote next to the exe: copies <c>settings.xml</c> and the <c>*.learned.wfq</c> files of

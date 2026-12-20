@@ -83,6 +83,9 @@ namespace OnScreenKeyboard
             Step(T_AltReachesStepper);
             Step(T_ErrorLog);
             Step(T_LearnedImport);
+            Step(T_LearnedWords);
+            Step(T_KeyboardsFolder);
+            Step(T_ReadyMadeCopy);
             Step(T_LayoutLaunch);
             Step(T_UserData);
             Step(T_ProgramReset);
@@ -5229,7 +5232,7 @@ namespace OnScreenKeyboard
                     using (var kb = KeyboardEditor())
                     {
                         var all = kb.RefreshAccelerators();
-                        foreach (string key in new[] { "Interface language", "Keyboard language", "Theme", "Opacity", "Background", "Always on top", "Hide title bar", "Save", "Load…",
+                        foreach (string key in new[] { "Interface language", "Keyboard language", "Theme", "Opacity", "Background", "Always on top", "Hide title bar", "Load…",
                                                        "Sticky modifiers", "Hold to edit", "kbd: Off", "Slow keys", "Dwell click", "Show timing animation",
                                                        "kbd: Timing aid", "wp: Remember typed words", "wp: Database", "wp: Export…", "wp: Candidates",
                                                        "wp: Promote", "wp: Reject", "General", "Accessibility", "wp: Word prediction", "Apply", "Cancel" })

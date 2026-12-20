@@ -21,7 +21,11 @@ using System.Windows.Forms;
 namespace OnScreenKeyboard
 {
     /// <summary>What the user asked the caller to do with the layout file after the dialog closed with OK.</summary>
-    public enum KeyboardFileAction { None, Save, SaveAs, ExportText }
+    /// <summary>
+    /// What the person asked for besides applying the edits: the window applies them, closes, and the keyboard does the rest. There is no
+    /// Save: every change is saved at once (a ready-made or read-only keyboard becomes a copy in the person's folder); owner 2026-12-20.
+    /// </summary>
+    public enum KeyboardFileAction { None, SaveAs, Load, ExportText }
 
     /// <summary>
     /// The word-prediction data the dialog reads and changes. Every member defaults to the static <see cref="WordDatabase"/> /
@@ -32,6 +36,9 @@ namespace OnScreenKeyboard
         public Func<IReadOnlyList<(string Word, int Count)>> Candidates = () => WordDatabase.GetCandidates();
         public Func<string, bool> Promote = w => WordDatabase.PromoteCandidate(w);
         public Func<string, bool> Reject  = w => WordDatabase.RemoveCandidate(w);
+        public Func<IReadOnlyList<(string Word, int Count, bool IsNew)>> LearnedWords = () => WordDatabase.GetLearnedWords();
+        /// <summary>Forgets a learned word and writes the learned file at once (in the background).</summary>
+        public Func<string, bool> Forget = w => { bool done = WordDatabase.ForgetWord(w); if (done) WordDatabase.SaveIfDirty(); return done; };
         public Func<IReadOnlyList<DatabaseInfo>> Databases = () => new LanguageRegistry(AppDomain.CurrentDomain.BaseDirectory).All;
         public Func<bool>   IsLoaded       = () => WordDatabase.IsLoaded;
         public Func<string> LoadedLanguage = () => WordDatabase.Language;
@@ -90,10 +97,6 @@ namespace OnScreenKeyboard
         private LayoutMeta  _sourceMeta;
         private List<KeyGroup> _groups;
 
-        // ── Callbacks from the main form ─────────────────────────────
-        private readonly Func<bool> _onLoad;
-        private readonly Func<List<KeyGroup>> _getGroups;
-        private readonly Func<(VisualTheme, WindowState, LayoutMeta)> _getSettings;
         private readonly WordPredictionBackend _backend;
 
         // ── Controls: General ────────────────────────────────────────
@@ -103,7 +106,7 @@ namespace OnScreenKeyboard
         private TouchStepper      _stpOpacity;
         private ColorChip         _chipBackground;
         private TouchCheckBox     _chkAlwaysOnTop, _chkHideTitlebar, _chkFrenchSpacing, _chkAutoTypography, _chkSpaceAfterPrediction, _chkStartWithWindows;
-        private FluentButton      _btnSaveFile, _btnSaveAsFile, _btnLoadFile, _btnExportText, _btnReset;
+        private FluentButton      _btnSaveAsFile, _btnLoadFile, _btnExportText, _btnReset;
 
         // ── Controls: Accessibility ──────────────────────────────────
         private TouchCheckBox    _chkStickyMods, _chkHoldToEdit, _chkTimingAnimation, _chkCornerLabels;
@@ -116,7 +119,7 @@ namespace OnScreenKeyboard
         private TouchCheckBox     _chkWPLearning;
         private TouchChoiceButton _cmbWPDatabase;
         private Label             _lblWPInfo, _lblExportHint, _lblImmediateHint;
-        private FluentButton      _btnWPExport, _btnWPImport, _btnWPPromote, _btnWPReject;
+        private FluentButton      _btnWPExport, _btnWPImport, _btnWPLearned, _btnWPPromote, _btnWPReject;
         private TouchList         _lstWPCandidates;
         private Panel             _candidateFrame;
 
@@ -135,19 +138,14 @@ namespace OnScreenKeyboard
 
         // ── Construction ─────────────────────────────────────────────
 
-        public KeyboardEditorForm(VisualTheme theme, WindowState window, LayoutMeta meta, Form owner,
-                                   Func<bool> onLoad = null, List<KeyGroup> groups = null,
-                                   Func<List<KeyGroup>> getGroups = null,
-                                   Func<(VisualTheme, WindowState, LayoutMeta)> getSettings = null)
-            : this(theme, window, meta, owner, onLoad, groups, getGroups, getSettings, new WordPredictionBackend()) { }
+        public KeyboardEditorForm(VisualTheme theme, WindowState window, LayoutMeta meta, Form owner, List<KeyGroup> groups = null)
+            : this(theme, window, meta, owner, groups, new WordPredictionBackend()) { }
 
         internal KeyboardEditorForm(VisualTheme theme, WindowState window, LayoutMeta meta, Form owner,
-                                     Func<bool> onLoad, List<KeyGroup> groups, Func<List<KeyGroup>> getGroups,
-                                     Func<(VisualTheme, WindowState, LayoutMeta)> getSettings, WordPredictionBackend backend)
+                                     List<KeyGroup> groups, WordPredictionBackend backend)
         {
             _sourceTheme = theme; _sourceWindow = window; _sourceMeta = meta;
             _groups      = groups?.Select(g => g.Clone()).ToList() ?? new List<KeyGroup>();
-            _onLoad = onLoad; _getGroups = getGroups; _getSettings = getSettings;
             _backend = backend ?? new WordPredictionBackend();
 
             ResultTheme = theme.Clone(); ResultWindow = window.Clone(); ResultMeta = meta.Clone(); ResultGroups = _groups;
@@ -401,21 +399,20 @@ namespace OnScreenKeyboard
         {
             AddWideRow(t, Heading(() => Lang.T("Layout file")), fill: false);
 
-            // Save / Save As apply the edits and close (the caller then saves); Load asks first. One common width.
-            _btnSaveFile   = MakeTouchButton(() => "&" + Lang.T("Save"));
+            // All three apply the edits and close; the keyboard then asks where to save, opens Open a keyboard, or asks where to put the text.
+            // So Load loses nothing and needs no question. No Save (every change is saved at once), no Open my folder (Open a keyboard lists
+            // the folder) and no button for the settings folder: owner's decisions 2026-12-20, todo 11.9 / 11.10. One common width.
             _btnSaveAsFile = MakeTouchButton(() => Lang.T("Save As…"));
             _btnLoadFile   = MakeTouchButton(() => "&" + Lang.T("Load…"));
-            SetTip(_btnSaveFile,   () => Lang.T("tip: Save settings"));
             SetTip(_btnSaveAsFile, () => Lang.T("tip: Save settings as"));
-            SetTip(_btnLoadFile,   () => Lang.T("tip: Load"));
-            _btnSaveFile.Click   += (s, e) => ApplyWith(KeyboardFileAction.Save);
+            SetTip(_btnLoadFile,   () => Lang.T("tip: Load keyboard"));
             _btnSaveAsFile.Click += (s, e) => ApplyWith(KeyboardFileAction.SaveAs);
-            _btnLoadFile.Click   += (s, e) => LoadLayout();
+            _btnLoadFile.Click   += (s, e) => ApplyWith(KeyboardFileAction.Load);
             // The keyboard as plain text (the notation of the wizard's paste box): the edits are applied, then the caller asks where to put it.
             _btnExportText = MakeTouchButton(() => Lang.T("Export as text…"));
             SetTip(_btnExportText, () => Lang.T("tip: Export as text"));
             _btnExportText.Click += (s, e) => ApplyWith(KeyboardFileAction.ExportText);
-            AddWideRow(t, ButtonRow(_btnSaveFile, _btnSaveAsFile, _btnLoadFile, _btnExportText), fill: false);
+            AddWideRow(t, ReflowRows.Buttons(new Control[] { _btnLoadFile, _btnSaveAsFile, _btnExportText }, 3, 1), fill: false);
         }
 
         private IEnumerable<TouchChoice> ToolbarThemeItems()
@@ -641,6 +638,13 @@ namespace OnScreenKeyboard
 
             _lblImmediateHint = HintLabel(2);
             AddWideRow(t, _lblImmediateHint, fill: false);
+
+            // The words learned so far, to remove one that gets in the way. A window of its own: this tab has no room for a second list.
+            // In this column, not under Import: the settings column is the taller one, and +40 % text must still fit a 1366 x 768 screen.
+            _btnWPLearned = MakeTouchButton(() => Lang.T("wp: Learned words…"));
+            SetTip(_btnWPLearned, () => Lang.T("wp: tip learned words"));
+            _btnWPLearned.Click += (s, e) => ShowLearnedWords();
+            AddWideRow(t, _btnWPLearned);
             return t;
         }
 
@@ -865,6 +869,20 @@ namespace OnScreenKeyboard
             _btnWPExport.Enabled = can;
             _lblExportHint.Text = can ? "" : Lang.T("wp: nothing to export");
             if (_btnWPImport != null) _btnWPImport.Enabled = basePath != null && !_backend.IsLoading();      // possible without anything learned yet
+            if (_btnWPLearned != null) _btnWPLearned.Enabled = _backend.IsLoaded() && !_backend.IsLoading(); // the words of the database in memory
+        }
+
+        // ── Learned words ────────────────────────────────────────────
+
+        /// <summary>For the tests: replaces showing the dialog (it gets the dialog, unshown, and does with it what a person would).</summary>
+        internal Action<LearnedWordsDialog> LearnedWordsShow;
+
+        /// <summary>Opens Learned words…; a removal acts at once, so afterwards the info line and the candidates are shown again.</summary>
+        internal void ShowLearnedWords()
+        {
+            using var dlg = new LearnedWordsDialog(_backend);
+            if (LearnedWordsShow != null) LearnedWordsShow(dlg); else dlg.ShowDialog(this);
+            if (dlg.Removed > 0) { UpdateWPInfo(); PopulateCandidates(); }
         }
 
         private void ExportLearnedWords()
@@ -1072,30 +1090,6 @@ namespace OnScreenKeyboard
             FileAction   = action;
             DialogResult = DialogResult.OK;
             Close();
-            return true;
-        }
-
-        /// <summary>Load: asks first (it replaces the keyboard at once and Cancel cannot undo it), then refills the dialog from the loaded file.</summary>
-        private void LoadLayout()
-        {
-            if (_onLoad == null) return;
-            if (!TouchMessage.Confirm(this, Lang.T("kbd: Load title"), Lang.T("kbd: Load msg"))) return;
-            LoadFromCaller();
-        }
-
-        /// <summary>The load itself, without the question (tests call this). Returns true when a file was loaded and the dialog was refilled.</summary>
-        internal bool LoadFromCaller()
-        {
-            if (_onLoad == null || !_onLoad()) return false;           // the file dialog was cancelled: nothing changes, the edits stay
-            if (_getSettings != null)
-            {
-                var (t, ws, m) = _getSettings();
-                _sourceTheme = t; _sourceWindow = ws; _sourceMeta = m;
-            }
-            if (_getGroups != null) _groups = _getGroups().Select(g => g.Clone()).ToList();
-            ResultGroups = _groups;
-            _languageOnOpen = Lang.CurrentCode;                         // the loaded file may have changed the language: that is the new baseline
-            PopulateFields(_sourceTheme, _sourceWindow, _sourceMeta);
             return true;
         }
 

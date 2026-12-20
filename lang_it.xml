@@ -38,7 +38,6 @@
 
   <!-- Toolbar tooltips -->
   <String key="tip: Load"               value="Carica un file di layout" />
-  <String key="tip: Save"               value="Salva il file di layout" />
   <String key="tip: Undo"               value="Annulla l’ultima modifica" />
   <String key="tip: Redo"               value="Ripeti la modifica annullata" />
   <String key="tip: Edit mode"          value="Passa alla modalità di modifica" />
@@ -97,7 +96,6 @@
 
   <!-- Toolbar button labels -->
   <String key="tb: Load"      value="Carica" />
-  <String key="tb: Save"      value="Salva" />
   <String key="tb: Undo"      value="Annulla" />
   <String key="tb: Redo"      value="Ripeti" />
   <String key="tb: Edit"      value="Modifica" />
@@ -208,16 +206,20 @@
   <String key="startup: title"           value="Avvia con Windows" />
   <String key="startup: failed msg"      value="Windows non ha permesso di modificare questa impostazione." />
   <String key="tip: Background"                  value="Colore della finestra della tastiera dietro i tasti. Fare clic per scegliere." />
-  <String key="tip: Save settings"               value="Applica le modifiche e salva il file di layout." />
   <String key="tip: Save settings as"            value="Applica le modifiche e salva il file di layout con un nuovo nome." />
-  <String key="kbd: Load title"                  value="Carica un layout" />
-  <String key="kbd: Load msg"                    value="Il caricamento sostituisce subito la tastiera attuale. Le modifiche fatte in questa finestra andranno perse e Annulla non può annullare il caricamento.&#10;&#10;Continuare?" />
+  <String key="tip: Load keyboard"               value="Applica le modifiche, poi ti fa scegliere un’altra tastiera da aprire." />
   <String key="first run: title"                 value="Benvenuto" />
   <String key="first run: intro"                 value="Scegliere come si avvia la tastiera. La lingua determina anche i suggerimenti di parole. Si potrà modificare tutto più avanti in modalità di modifica." />
   <String key="first run: arrangement"           value="Disposizione dei tasti" />
   <String key="first run: language"              value="Lingua della tastiera" />
   <String key="layouts: title"                   value="Apri una tastiera" />
-  <String key="layouts: hint"                    value="Scegliere una delle tastiere incluse oppure aprire un altro file." />
+  <String key="layouts: hint"                    value="Scegliere una delle proprie tastiere o una inclusa, oppure aprire un altro file." />
+  <String key="layouts: mine"                    value="Le mie tastiere" />
+  <String key="layouts: mine none"               value="Ancora nessuna. Una tastiera inclusa che modifichi viene conservata qui." />
+  <String key="layouts: ready"                   value="Tastiere incluse" />
+  <String key="layouts: changed"                 value="{0} (modificata)" />
+  <String key="layouts: changed hint"            value="La tua copia modificata di una tastiera inclusa." />
+  <String key="layouts: elsewhere"               value="Dalla cartella {0}." />
   <String key="layouts: other"                   value="Altro file…" />
   <String key="layouts: open"                    value="Apri" />
   <String key="layouts: none"                    value="Non è stata trovata nessuna tastiera inclusa." />
@@ -380,7 +382,7 @@
   <String key="wiz: Preview"                     value="Anteprima" />
   <String key="wiz: Language"                    value="Lingua della tastiera" />
   <String key="Info"                             value="I&amp;nfo" />
-  <String key="Export as text…"                  value="Esporta TXT…" />
+  <String key="Export as text…"                  value="Salva come testo…" />
   <String key="tip: Export as text"              value="Salva i tasti di questa tastiera come semplice file di testo: una riga per fila, una parola per tasto. Si può modificare a mano e incollare nella procedura guidata Nuova tastiera. Colori, gruppi e impostazioni non ne fanno parte." />
   <String key="info: language hint"              value="Questi testi sono nella lingua della tastiera (Generale › Lingua della tastiera). Scegliere lì un’altra lingua per scrivere i testi anche in quella lingua." />
   <String key="info: Program"                    value="Programma" />
@@ -503,6 +505,16 @@
   <String key="wp: Export…"                      value="Esporta…" />
   <String key="wp: Export learned words"         value="Esporta le parole apprese" />
   <String key="wp: Import…"                      value="Importa…" />
+  <String key="wp: Learned words…"               value="Parole apprese…" />
+  <String key="wp: tip learned words"            value="Mostra le parole apprese da ciò che scrivi e permette di rimuoverne una che dà fastidio." />
+  <String key="learned: title"                   value="Parole apprese" />
+  <String key="learned: hint"                    value="Le parole che la previsione ha appreso da ciò che scrivi, e quante volte le hai usate. Rimuovi agisce subito." />
+  <String key="learned: none"                    value="Ancora nessuna parola appresa." />
+  <String key="learned: remove"                  value="Rimuovi" />
+  <String key="learned: tip remove"              value="Dimentica la parola selezionata. Se la scrivi di nuovo, viene appresa di nuovo da capo." />
+  <String key="learned: new word"                value="Aggiunta dal programma: Rimuovi la dimentica del tutto." />
+  <String key="learned: base word"               value="Nell’elenco delle parole: Rimuovi riporta il suo uso a 0." />
+  <String key="learned: close"                   value="Chiudi" />
   <String key="wp: Import learned words"         value="Importa parole apprese" />
   <String key="wp: tip import"                   value="Aggiunge le parole apprese da un file creato con Esporta alle parole apprese su questo PC. Nulla di ciò che è stato appreso qui viene rimosso; i conteggi vengono sommati." />
   <String key="wp: import confirm"               value="Aggiungere le parole apprese da «{0}» alle parole apprese su questo PC? I conteggi vengono sommati. Il file attuale viene conservato come copia di backup (.bak)." />

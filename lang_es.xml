@@ -38,7 +38,6 @@
 
   <!-- Toolbar tooltips -->
   <String key="tip: Load"               value="Cargar un archivo de distribución" />
-  <String key="tip: Save"               value="Guardar el archivo de distribución" />
   <String key="tip: Undo"               value="Deshacer la última edición" />
   <String key="tip: Redo"               value="Rehacer la edición deshecha" />
   <String key="tip: Edit mode"          value="Cambiar al modo de edición" />
@@ -97,7 +96,6 @@
 
   <!-- Toolbar button labels -->
   <String key="tb: Load"      value="Cargar" />
-  <String key="tb: Save"      value="Guardar" />
   <String key="tb: Undo"      value="Deshacer" />
   <String key="tb: Redo"      value="Rehacer" />
   <String key="tb: Edit"      value="Editar" />
@@ -208,16 +206,20 @@
   <String key="startup: title"           value="Iniciar con Windows" />
   <String key="startup: failed msg"      value="Windows no permitió cambiar este ajuste." />
   <String key="tip: Background"                  value="Color de la ventana del teclado detrás de las teclas. Haga clic para elegir." />
-  <String key="tip: Save settings"               value="Aplicar los cambios y guardar el archivo de distribución." />
   <String key="tip: Save settings as"            value="Aplicar los cambios y guardar el archivo de distribución con un nombre nuevo." />
-  <String key="kbd: Load title"                  value="Cargar una distribución" />
-  <String key="kbd: Load msg"                    value="Al cargar se reemplaza el teclado actual de inmediato. Los cambios hechos en esta ventana se perderán y Cancelar no puede deshacer la carga.&#10;&#10;¿Continuar?" />
+  <String key="tip: Load keyboard"               value="Aplica los cambios y después le deja elegir otro teclado para abrir." />
   <String key="first run: title"                 value="Bienvenido" />
   <String key="first run: intro"                 value="Elija cómo se inicia el teclado. El idioma también determina las sugerencias de palabras. Podrá cambiarlo todo más adelante en el modo de edición." />
   <String key="first run: arrangement"           value="Disposición de las teclas" />
   <String key="first run: language"              value="Idioma del teclado" />
   <String key="layouts: title"                   value="Abrir un teclado" />
-  <String key="layouts: hint"                    value="Elija uno de los teclados incluidos o abra otro archivo." />
+  <String key="layouts: hint"                    value="Elija uno de sus teclados o uno incluido, o abra otro archivo." />
+  <String key="layouts: mine"                    value="Mis teclados" />
+  <String key="layouts: mine none"               value="Ninguno todavía. Un teclado incluido que modifique se guarda aquí." />
+  <String key="layouts: ready"                   value="Teclados incluidos" />
+  <String key="layouts: changed"                 value="{0} (modificado)" />
+  <String key="layouts: changed hint"            value="Su copia modificada de un teclado incluido." />
+  <String key="layouts: elsewhere"               value="De la carpeta {0}." />
   <String key="layouts: other"                   value="Otro archivo…" />
   <String key="layouts: open"                    value="Abrir" />
   <String key="layouts: none"                    value="No se encontró ningún teclado incluido." />
@@ -380,7 +382,7 @@
   <String key="wiz: Preview"                     value="Vista previa" />
   <String key="wiz: Language"                    value="Idioma del teclado" />
   <String key="Info"                             value="I&amp;nfo" />
-  <String key="Export as text…"                  value="Como texto…" />
+  <String key="Export as text…"                  value="Guardar como texto…" />
   <String key="tip: Export as text"              value="Guarda las teclas de este teclado como un archivo de texto sin formato: una fila por línea, una tecla por palabra. Puede editarlo a mano y pegarlo en el asistente Nuevo teclado. Los colores, los grupos y la configuración no están incluidos." />
   <String key="info: language hint"              value="Estos textos están en el idioma del teclado (General › Idioma del teclado). Elija allí otro idioma para escribir también los textos en ese idioma." />
   <String key="info: Program"                    value="Programa" />
@@ -503,6 +505,16 @@
   <String key="wp: Export…"                      value="Exportar…" />
   <String key="wp: Export learned words"         value="Exportar las palabras aprendidas" />
   <String key="wp: Import…"                      value="Importar…" />
+  <String key="wp: Learned words…"               value="Palabras aprendidas…" />
+  <String key="wp: tip learned words"            value="Muestra las palabras aprendidas de lo que escribe y permite quitar una que estorba." />
+  <String key="learned: title"                   value="Palabras aprendidas" />
+  <String key="learned: hint"                    value="Las palabras que la predicción aprendió de lo que escribe, y cuántas veces las usó. Quitar actúa al momento." />
+  <String key="learned: none"                    value="Todavía no hay palabras aprendidas." />
+  <String key="learned: remove"                  value="Quitar" />
+  <String key="learned: tip remove"              value="Olvida la palabra seleccionada. Si se vuelve a escribir, se aprende de nuevo desde el principio." />
+  <String key="learned: new word"                value="Añadida por el programa: Quitar la olvida por completo." />
+  <String key="learned: base word"               value="En la lista de palabras: Quitar pone su uso de nuevo a 0." />
+  <String key="learned: close"                   value="Cerrar" />
   <String key="wp: Import learned words"         value="Importar palabras aprendidas" />
   <String key="wp: tip import"                   value="Añade las palabras aprendidas de un archivo creado con Exportar a las palabras aprendidas en este equipo. No se elimina nada de lo aprendido aquí; los contadores se suman." />
   <String key="wp: import confirm"               value="¿Añadir las palabras aprendidas de «{0}» a las palabras aprendidas en este equipo? Los contadores se suman. El archivo actual se conserva como copia de seguridad (.bak)." />

@@ -25,6 +25,7 @@ namespace OnScreenKeyboard
                 IsLoaded = () => true, LoadedLanguage = () => "nl", WordCount = () => 1234,
                 OverlayPath = p => p + ".learned", FileExists = p => overlayExists,
                 Promote = w => true, Reject = w => true,
+                LearnedWords = () => new List<(string Word, int Count, bool IsNew)>(), Forget = w => false,
                 // No real database is read or written: an import reports that it worked, and nothing is loaded again.
                 IsLoading = () => false,
                 ImportLearned = (basePath, language, file) => new WordDatabase.LearnedImportResult { Ok = true, Words = 4, Pairs = 3, Candidates = 2 },
@@ -108,10 +109,9 @@ namespace OnScreenKeyboard
             finally { Lang.Load(was); }
         }
 
-        private static KeyboardEditorForm KeyboardEditor(LayoutMeta meta = null, WordPredictionBackend backend = null, VisualTheme theme = null, WindowState window = null,
-            Func<bool> onLoad = null, Func<(VisualTheme, WindowState, LayoutMeta)> getSettings = null, Func<List<KeyGroup>> getGroups = null) =>
+        private static KeyboardEditorForm KeyboardEditor(LayoutMeta meta = null, WordPredictionBackend backend = null, VisualTheme theme = null, WindowState window = null) =>
             new KeyboardEditorForm(theme ?? new VisualTheme(), window ?? new WindowState(), meta ?? new LayoutMeta(), null,
-                onLoad, null, getGroups, getSettings, backend ?? FakeBackend());
+                null, backend ?? FakeBackend());
 
         /// <summary>Compares every readable and writable public property; reports the first one that differs.</summary>
         private static string FirstDifference(object expected, object actual)
@@ -234,8 +234,6 @@ namespace OnScreenKeyboard
             {
                 var style = Priv<TouchChoiceButton>(f, "_cmbStyle");
                 Assert(style.Items.Count == NewKeyboardWizard.Presets.Length + 1 && style.SelectedIndex == 0, "style chooser: 'keep the current style' and the standard styles of the wizard, keep selected");
-                var groups = new List<KeyGroup> { new KeyGroup { Name = "standard" }, new KeyGroup { Name = "vowels", KeyColor = Color.Red } };
-                using var g = KeyboardEditor(getGroups: () => groups);
                 f.ApplyForTest();
                 Assert(f.ResultTheme.BackgroundColor.ToArgb() == new VisualTheme().BackgroundColor.ToArgb(), "keep: the theme is not touched");
             }
@@ -296,34 +294,20 @@ namespace OnScreenKeyboard
                 Assert(off.Parent == slow.Parent && off.Parent == Priv<TouchRadioButton>(f, "_optDwell").Parent, "the three radio buttons are one group (one parent)");
             }
 
-            Section("Keyboard Editor (new) — Save, Save As, Load, Cancel, language");
-            using (var f = KeyboardEditor()) { Chk(f, "_chkHoldToEdit").Checked = true; Assert(f.ApplyForTest(KeyboardFileAction.Save) && f.FileAction == KeyboardFileAction.Save && f.ResultMeta.HoldToEdit,
-                "Save: the file action is set and the result already holds the edit made just before (the old dialog saved the previous values)"); }
-            using (var f = KeyboardEditor()) { Assert(f.ApplyForTest(KeyboardFileAction.SaveAs) && f.FileAction == KeyboardFileAction.SaveAs, "Save As: the file action is set"); }
-            using (var f = KeyboardEditor()) { DevGallery.Show(f); ClickButton(Priv<FluentButton>(f, "_btnExportText")); Assert(f.FileAction == KeyboardFileAction.ExportText && f.DialogResult == DialogResult.OK, "Export as text applies the edits and closes with the export action"); }
-            using (var f = KeyboardEditor()) { DevGallery.Show(f); ClickButton(Priv<FluentButton>(f, "_btnSaveFile")); Assert(f.FileAction == KeyboardFileAction.Save && f.DialogResult == DialogResult.OK, "the Save button applies and closes with OK"); }
+            Section("Keyboard Editor (new) — Save As, Load, Save as text, Cancel, language");
+            using (var f = KeyboardEditor()) { Chk(f, "_chkHoldToEdit").Checked = true; Assert(f.ApplyForTest(KeyboardFileAction.SaveAs) && f.FileAction == KeyboardFileAction.SaveAs && f.ResultMeta.HoldToEdit,
+                "Save As: the file action is set and the result already holds the edit made just before"); }
+            using (var f = KeyboardEditor()) { DevGallery.Show(f); ClickButton(Priv<FluentButton>(f, "_btnExportText")); Assert(f.FileAction == KeyboardFileAction.ExportText && f.DialogResult == DialogResult.OK, "Save as text applies the edits and closes with the export action"); }
+            using (var f = KeyboardEditor())
+            {
+                DevGallery.Show(f);
+                Chk(f, "_chkHoldToEdit").Checked = true;
+                ClickButton(Priv<FluentButton>(f, "_btnLoadFile"));
+                Assert(f.FileAction == KeyboardFileAction.Load && f.DialogResult == DialogResult.OK && f.ResultMeta.HoldToEdit,
+                    "Load applies the edits (none is lost), asks nothing and closes; the keyboard then opens Open a keyboard (owner 2026-12-20)");
+            }
             using (var f = KeyboardEditor()) { DevGallery.Show(f); ClickButton(Priv<FluentButton>(f, "_btnApply")); Assert(f.FileAction == KeyboardFileAction.None && f.DialogResult == DialogResult.OK, "the Apply button: OK, no file action"); }
-
-            var loadedTheme = new VisualTheme { BackgroundColor = Color.FromArgb(9, 9, 9), Opacity = 0.5 };
-            var loadedWindow = new WindowState { AlwaysOnTop = true, HideTitlebar = true };
-            var loadedMeta = new LayoutMeta { StickyModifiers = false, DwellMs = 1500, WordDatabase = "worddb_EN.wfq", Language = "en" };
-            using (var f = KeyboardEditor(onLoad: () => false, getSettings: () => (loadedTheme, loadedWindow, loadedMeta)))
-            {
-                Chk(f, "_chkHoldToEdit").Checked = true;
-                Assert(!f.LoadFromCaller(), "Load: a cancelled file dialog loads nothing");
-                Assert(Chk(f, "_chkHoldToEdit").Checked, "Load: …and the edits made in the dialog stay (the old dialog wiped them)");
-            }
-            using (var f = KeyboardEditor(onLoad: () => true, getSettings: () => (loadedTheme, loadedWindow, loadedMeta), getGroups: () => new List<KeyGroup> { new KeyGroup { Name = "standard" } }))
-            {
-                Chk(f, "_chkHoldToEdit").Checked = true;
-                Assert(f.LoadFromCaller(), "Load: a loaded file refills the dialog");
-                Assert(Priv<TouchRadioButton>(f, "_optDwell").Checked && Priv<TouchStepper>(f, "_stpDwell").Value == 1500 && !Chk(f, "_chkStickyMods").Checked && !Chk(f, "_chkHoldToEdit").Checked && Chk(f, "_chkAlwaysOnTop").Checked,
-                    "Load: every control shows the loaded values");
-                Assert(Priv<ColorChip>(f, "_chipBackground").Value.ToArgb() == Color.FromArgb(9, 9, 9).ToArgb() && Priv<TouchStepper>(f, "_stpOpacity").Value == 50, "Load: background and transparency show the loaded values");
-                Assert(f.ResultGroups.Count == 1, "Load: the groups are the loaded layout's");
-                f.ApplyForTest();
-                Assert(f.ResultMeta.WordDatabase == "worddb_EN.wfq" && f.ResultMeta.DwellMs == 1500, "Load: Apply stores the loaded file's values, not the old ones");
-            }
+            Assert(!Enum.GetNames(typeof(KeyboardFileAction)).Contains("Save"), "there is no Save: every change is saved at once");
 
             string was = Lang.CurrentCode;
             try
@@ -473,8 +457,8 @@ namespace OnScreenKeyboard
 
             GoTo(0);
             Assert(Priv<TouchChoiceButton>(f, "_cmbLanguage").Width == Priv<TouchChoiceButton>(f, "_cmbToolbarTheme").Width, "General: the two choosers have one width");
-            var s1 = Priv<FluentButton>(f, "_btnSaveFile"); var s2 = Priv<FluentButton>(f, "_btnSaveAsFile"); var s3 = Priv<FluentButton>(f, "_btnLoadFile");
-            Assert(s1.Width == s2.Width && s2.Width == s3.Width, $"General: Save, Save As and Load have one width ({s1.Width}, {s2.Width}, {s3.Width})");
+            var s1 = Priv<FluentButton>(f, "_btnSaveAsFile"); var s2 = Priv<FluentButton>(f, "_btnLoadFile"); var s3 = Priv<FluentButton>(f, "_btnExportText");
+            Assert(s1.Width == s2.Width && s2.Width == s3.Width, $"General: Save As, Load and Save as text have one width ({s1.Width}, {s2.Width}, {s3.Width})");
 
             GoTo(2);
             Same("Display: Background, Always on top, Hide title bar and the corner labels", Priv<ColorChip>(f, "_chipBackground"), Chk(f, "_chkAlwaysOnTop"), Chk(f, "_chkHideTitlebar"), Chk(f, "_chkCornerLabels"));

@@ -544,8 +544,9 @@ namespace OnScreenKeyboard
             // The question asked before a change takes the key out of its group (a window of its own, with the real text).
             CheckDialogGuards("TouchMessage (take the key out of its group?)", () =>
                 new TouchMessage(Lang.T("title: leave group"), string.Format(Lang.T("ask: leave group"), "Klinkers"), question: true));
-            // "Open a keyboard": the ready-made layouts with a description.
-            CheckDialogGuards("LayoutPickerDialog", () => new LayoutPickerDialog(new List<LayoutInfo>
+            // "Open a keyboard": My keyboards (a changed copy selected, so Back to the original is on) and the ready-made layouts.
+            CheckDialogGuards("LayoutPickerDialog", () => SampleLayoutPicker());
+            CheckDialogGuards("LayoutPickerDialog (nothing of your own)", () => new LayoutPickerDialog(new List<LayoutInfo>
             {
                 new LayoutInfo { Path = "a.kbl", Title = "AZERTY", Description = "AZERTY-toetsenbord met functietoetsen, cijfers, leestekens en een rij voor woordvoorspelling." },
                 new LayoutInfo { Path = "b.kbl", Title = "Wiskunde", Description = "Toetsenbord voor wiskunde." },
@@ -558,6 +559,36 @@ namespace OnScreenKeyboard
             // The question asked before the program is reset (Edit Keyboard › Info), with and without the warning about an unsaved keyboard.
             CheckDialogGuards("ResetDialog (keyboard only in the settings)", () => new ResetDialog(true, () => true));
             CheckDialogGuards("ResetDialog", () => new ResetDialog(false, () => true));
+            // Edit Keyboard › Word prediction › Learned words…, with a few words and empty.
+            CheckDialogGuards("LearnedWordsDialog", () => new LearnedWordsDialog(SampleLearnedWords()));
+            CheckDialogGuards("LearnedWordsDialog (empty)", () => new LearnedWordsDialog(FakeBackend()));
+        }
+
+        /// <summary>A backend with a few learned words for the guards, the narrow-width check and the gallery (no real database).</summary>
+        /// <summary>Open a keyboard with both parts filled: a changed copy (selected), a file from elsewhere, and two ready-made keyboards.</summary>
+        internal static LayoutPickerDialog SampleLayoutPicker()
+        {
+            string Changed(string t) => string.Format(Lang.T("layouts: changed"), t);
+            var mine = new List<LayoutInfo>
+            {
+                new LayoutInfo { Path = @"C:\mijn\Scanning.kbl", Title = Changed("Scannen"), Place = LayoutPlace.Mine, OriginalPath = @"C:\prog\Scanning.kbl",
+                                 Description = "Toetsenbord om met één of twee schakelaars te scannen, rij per rij." },
+                new LayoutInfo { Path = @"C:\mijn\klas.kbl", Title = "Klas 3B", Place = LayoutPlace.Mine, Description = "" },
+                new LayoutInfo { Path = @"E:\usb\thuis.kbl", Title = "Thuis", Place = LayoutPlace.Elsewhere, Description = "Mijn toetsenbord voor thuis." },
+            };
+            var ready = new List<LayoutInfo>
+            {
+                new LayoutInfo { Path = "a.kbl", Title = "AZERTY", Description = "AZERTY-toetsenbord met functietoetsen, cijfers, leestekens en een rij voor woordvoorspelling." },
+                new LayoutInfo { Path = "b.kbl", Title = "Wiskunde", Description = "Toetsenbord voor wiskunde." },
+            };
+            return new LayoutPickerDialog(mine, ready, @"C:\mijn\Scanning.kbl");
+        }
+
+        internal static WordPredictionBackend SampleLearnedWords()
+        {
+            var be = FakeBackend();
+            be.LearnedWords = () => new List<(string Word, int Count, bool IsNew)> { ("bv", 3, true), ("rolstoel", 12, false), ("ben", 2, false), ("kinesitherapeut", 1, true) };
+            return be;
         }
 
         // ════════════════════════════════════════════════════════════════

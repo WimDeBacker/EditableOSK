@@ -740,6 +740,8 @@ namespace OnScreenKeyboard
 
             if (string.IsNullOrEmpty(name))
             { _lblSaveError.Text=Lang.T("wiz: err no name"); _txtFileName.Focus(); return; }
+            // The folder for the person's own keyboards is made on first use; any other folder must exist.
+            if (string.Equals(folder.TrimEnd('\\'), UserData.KeyboardsFolder.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) UserData.EnsureKeyboardsFolder();
             if (!Directory.Exists(folder))
             { _lblSaveError.Text=Lang.T("wiz: err bad folder"); _txtFolder.Focus(); return; }
 
@@ -986,9 +988,10 @@ namespace OnScreenKeyboard
         }
         private static string DefaultFolder()
         {
-            // A new layout is offered the Documents folder: the program's own folder is not writable for a standard user,
-            // and the user folder holding the automatic settings is not a place to look for files.
-            return UserData.DocumentsFolder;
+            // A new layout is offered the folder for the person's own keyboards (Documents\EditableOSK, made when the keyboard is
+            // created): the program's own folder is not writable for a standard user, and the user folder holding the automatic
+            // settings is not a place to look for files.
+            return UserData.KeyboardsFolder;
         }
 
         // ── Language-change refresh ───────────────────────────────────────

@@ -279,6 +279,12 @@ namespace OnScreenKeyboard
         public Dictionary<string, string> Descriptions { get; set; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>
+        /// The file name of the ready-made keyboard this one is a changed copy of (<c>azerty.kbl</c>), or empty for any other keyboard (todo 11.5).
+        /// Set when the program copies a ready-made keyboard to the person's folder at its first change; written as <c>&lt;Info Origin="…"&gt;</c>.
+        /// </summary>
+        public string Origin { get; set; } = "";
+
+        /// <summary>
         /// Creates a new <see cref="LayoutMeta"/> with identical values to
         /// this one.
         /// </summary>
@@ -299,6 +305,7 @@ namespace OnScreenKeyboard
             WordLearningEnabled    = WordLearningEnabled,
             Titles                 = new Dictionary<string, string>(Titles, StringComparer.OrdinalIgnoreCase),
             Descriptions           = new Dictionary<string, string>(Descriptions, StringComparer.OrdinalIgnoreCase),
+            Origin                 = Origin,
         };
 
         /// <summary>
@@ -322,6 +329,7 @@ namespace OnScreenKeyboard
             WordLearningEnabled = src.WordLearningEnabled;
             Titles              = new Dictionary<string, string>(src.Titles, StringComparer.OrdinalIgnoreCase);
             Descriptions        = new Dictionary<string, string>(src.Descriptions, StringComparer.OrdinalIgnoreCase);
+            Origin              = src.Origin;
         }
     }
 
@@ -446,6 +454,27 @@ namespace OnScreenKeyboard
                 try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
                 throw;
             }
+        }
+
+        /// <summary>
+        /// The keyboard as the text a save would write (no file is touched). Used to tell whether a ready-made keyboard was really changed
+        /// (todo 11.5): two keyboards with the same text are the same keyboard.
+        /// </summary>
+        public static string ToXml(GridLayout layout, VisualTheme theme, WindowState window, LayoutMeta meta)
+        {
+            var sb = new System.Text.StringBuilder();
+            using (var writer = XmlWriter.Create(sb, new XmlWriterSettings { Indent = true }))
+            {
+                writer.WriteStartDocument();
+                writer.WriteStartElement("OnScreenKeyboard");
+                writer.WriteAttributeString("FormatVersion", FormatVersion.ToString());
+                WriteInfo(writer, meta);
+                WriteTheme(writer, theme, layout);
+                WriteLayout(writer, window, meta, layout);
+                writer.WriteEndElement();
+                writer.WriteEndDocument();
+            }
+            return sb.ToString();
         }
 
         /// <summary>The file an invalid in-memory layout is auto-saved to, next to <paramref name="path"/>.</summary>
@@ -945,12 +974,17 @@ namespace OnScreenKeyboard
             return result;
         }
 
-        /// <summary>Writes <c>&lt;Info&gt;</c> with the titles and descriptions of the keyboard, only when there are any (files without it stay as they were).</summary>
+        /// <summary>
+        /// Writes <c>&lt;Info&gt;</c> with the titles and descriptions of the keyboard and, for a changed copy of a ready-made keyboard, its
+        /// <c>Origin</c>; only when there is any of these (files without it stay as they were).
+        /// </summary>
         private static void WriteInfo(XmlWriter w, LayoutMeta m)
         {
-            bool any = m.Titles.Any(kv => !string.IsNullOrWhiteSpace(kv.Value)) || m.Descriptions.Any(kv => !string.IsNullOrWhiteSpace(kv.Value));
+            bool any = m.Titles.Any(kv => !string.IsNullOrWhiteSpace(kv.Value)) || m.Descriptions.Any(kv => !string.IsNullOrWhiteSpace(kv.Value))
+                       || !string.IsNullOrWhiteSpace(m.Origin);
             if (!any) return;
             w.WriteStartElement("Info");
+            if (!string.IsNullOrWhiteSpace(m.Origin)) w.WriteAttributeString("Origin", m.Origin.Trim());
             foreach (var kv in m.Titles)
                 if (!string.IsNullOrWhiteSpace(kv.Key) && !string.IsNullOrWhiteSpace(kv.Value))
                 { w.WriteStartElement("Title"); w.WriteAttributeString("lang", kv.Key); w.WriteString(kv.Value); w.WriteEndElement(); }
@@ -963,6 +997,8 @@ namespace OnScreenKeyboard
         private static void ReadInfoInto(XmlDocument doc, LayoutMeta meta)
         {
             meta.Titles.Clear(); meta.Descriptions.Clear();
+            var info = doc.SelectSingleNode("/OnScreenKeyboard/Info");
+            meta.Origin = info != null ? Attr(info, "Origin", "").Trim() : "";
             foreach (XmlNode n in doc.SelectNodes("/OnScreenKeyboard/Info/Title"))
             {
                 string lang = Attr(n, "lang", ""), text = n.InnerText?.Trim() ?? "";
@@ -973,6 +1009,19 @@ namespace OnScreenKeyboard
                 string lang = Attr(n, "lang", ""), text = n.InnerText?.Trim() ?? "";
                 if (lang.Length > 0 && text.Length > 0) meta.Descriptions[lang] = text;
             }
+        }
+
+        /// <summary>The <c>Origin</c> of a layout file (the ready-made keyboard it is a changed copy of); "" when it has none or cannot be read.</summary>
+        public static string ReadOrigin(string path)
+        {
+            try
+            {
+                var doc = new XmlDocument();
+                doc.Load(path);
+                var info = doc.SelectSingleNode("/OnScreenKeyboard/Info");
+                return info != null ? Attr(info, "Origin", "").Trim() : "";
+            }
+            catch { return ""; }
         }
 
         /// <summary>

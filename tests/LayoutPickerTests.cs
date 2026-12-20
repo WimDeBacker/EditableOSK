@@ -87,6 +87,92 @@ namespace OnScreenKeyboard
             {
                 var open = UiGuard.All(d).OfType<FluentButton>().First(b => b.Text == Lang.T("layouts: open"));
                 Assert(!open.Enabled && Priv<TouchList>(d, "_list").EmptyText == Lang.T("layouts: none"), "no layouts: Open is off and the list says so");
+                Assert(Priv<TouchList>(d, "_mine").EmptyText == Lang.T("layouts: mine none"), "…and My keyboards says what will come there");
+            }
+
+            T_LayoutPickerTwoParts();
+        }
+
+        /// <summary>Open a keyboard in two parts (todo 11.6): My keyboards (the folder, a changed copy marked, files from elsewhere), ready-made ones.</summary>
+        private static void T_LayoutPickerTwoParts()
+        {
+            Section("Open a keyboard — My keyboards and Ready-made keyboards, Back to the original (todo 11.6)");
+
+            string work = Path.Combine(Path.GetTempPath(), "osk_lp2_" + Guid.NewGuid().ToString("N"));
+            string savedData = UserData.DirectoryOverride;
+            try
+            {
+                string app = Path.Combine(work, "app"), mine = Path.Combine(work, "mine"), usb = Path.Combine(work, "usb");
+                foreach (var d in new[] { app, mine, usb }) Directory.CreateDirectory(d);
+                string Make(string folder, string file, string title, string origin = "")
+                {
+                    var meta = new LayoutMeta { Language = "en", Origin = origin };
+                    if (title != null) meta.Titles["en"] = title;
+                    string p = Path.Combine(folder, file);
+                    SettingsManager.SaveSettings(KeyLayout.BuildDefaultQwerty(), new VisualTheme(), new WindowState(), meta, p);
+                    return p;
+                }
+                Make(app, "azerty.kbl", "AZERTY"); Make(app, "math.kbl", "Mathematics"); Make(app, "Scanning.kbl", "Scanning");
+                string copy = Make(mine, "Scanning.kbl", "Scanning", origin: "Scanning.kbl");
+                string own  = Make(mine, "klas.kbl", "Class 3B");
+                string gone = Make(mine, "math.kbl", "My maths", origin: "nothing.kbl");      // an origin that is not in the program: no copy
+                string home = Make(usb, "home.kbl", "Home"), home2 = Make(usb, "home2.kbl", "Home 2");
+                var recent = new[] { home2, Path.Combine(usb, "deleted.kbl"), copy, Path.Combine(app, "azerty.kbl"), home };
+
+                var (m, r) = LayoutInfo.ForPicker(mine, recent, app, "en");
+                Assert(m.Select(i => i.Title).SequenceEqual(new[] { "Class 3B", "My maths", string.Format(Lang.T("layouts: changed"), "Scanning"), "Home 2", "Home" }),
+                    "My keyboards: the folder by title (a changed copy marked), then the keyboards from elsewhere, newest first: " + string.Join(" | ", m.Select(i => i.Title)));
+                Assert(m.Single(i => i.Path == copy).OriginalPath == Path.Combine(app, "Scanning.kbl") && m.Single(i => i.Path == own).OriginalPath == null
+                       && m.Single(i => i.Path == gone).OriginalPath == null, "only a file whose origin is a ready-made keyboard of the program is a changed copy");
+                Assert(m.Count(i => i.Place == LayoutPlace.Elsewhere) == 2, "a file from elsewhere that is gone, and a file of the program or of your folder, are not listed again from the recent list");
+                Assert(r.Select(i => i.Title).SequenceEqual(new[] { "AZERTY", "Mathematics", "Scanning" }), "Ready-made: always all of them, also those you have a changed copy of");
+                var (m0, r0) = LayoutInfo.ForPicker(Path.Combine(work, "not made yet"), null, app, "en");
+                Assert(m0.Count == 0 && r0.Count == 3, "no folder of your own yet: My keyboards is empty, all ready-made keyboards are listed");
+
+                // Two changed copies of one ready-made keyboard: the file name tells them apart.
+                string copy2 = Make(mine, "Scanning (2).kbl", "Scanning", origin: "Scanning.kbl");
+                var (m2, _) = LayoutInfo.ForPicker(mine, null, app, "en");
+                string changed = string.Format(Lang.T("layouts: changed"), "Scanning");
+                Assert(m2.Single(i => i.Path == copy).Title == changed + " – Scanning" && m2.Single(i => i.Path == copy2).Title == changed + " – Scanning (2)",
+                    "two keyboards of the same title get their file name added: " + string.Join(" | ", m2.Select(i => i.Title)));
+                Assert(m2.Single(i => i.Path == own).Title == "Class 3B", "…a title of its own stays as it is");
+                File.Delete(copy2);
+
+                // ── The dialog: one choice across both lists ──
+                using (var d = new LayoutPickerDialog(m, r, own))
+                {
+                    var lm = Priv<TouchList>(d, "_mine"); var lr = Priv<TouchList>(d, "_list");
+                    Assert(lm.SelectedIndex == 0 && lr.SelectedIndex == -1, "the open keyboard is selected");
+                    Assert(!UiGuard.All(d).OfType<FluentButton>().Any(b => b.Text.Replace("&", "").StartsWith("Back to") || b.Text.Replace("&", "").StartsWith("Terug naar")),
+                        "there is no Back to the original: the ready-made keyboard stays in its list");
+                    lr.SelectedIndex = 2;
+                    Assert(lm.SelectedIndex == -1, "choosing a ready-made keyboard clears the choice in My keyboards");
+                    lm.SelectedIndex = 2;
+                    Assert(lr.SelectedIndex == -1 && Priv<System.Windows.Forms.Label>(d, "_description").Text.StartsWith(Lang.T("layouts: changed hint")),
+                        "a changed copy: the text below says so");
+                    lm.SelectedIndex = 4;
+                    Assert(Priv<System.Windows.Forms.Label>(d, "_description").Text.Contains(string.Format(Lang.T("layouts: elsewhere"), "usb")), "a keyboard from elsewhere: the text names its folder");
+                    lr.SelectedIndex = 2;
+                    typeof(LayoutPickerDialog).GetMethod("Choose", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(d, null);
+                    Assert(d.ChosenPath == Path.Combine(app, "Scanning.kbl"), "the ready-made keyboard you have a copy of opens as the original");
+                }
+                using (var d = new LayoutPickerDialog(new List<LayoutInfo>(), r))
+                    Assert(Priv<TouchList>(d, "_list").SelectedIndex == 0, "nothing of your own: the first ready-made keyboard is selected");
+
+                // ── The recent list in user.xml ──
+                UserData.DirectoryOverride = Path.Combine(work, "data"); UserSettings.Reset();
+                Assert(UserSettings.RecentKeyboards.Count == 0, "no keyboards from elsewhere at first");
+                for (int i = 0; i < UserSettings.RecentMax + 3; i++) UserSettings.AddRecentKeyboard(Path.Combine(usb, $"k{i}.kbl"));
+                UserSettings.AddRecentKeyboard(Path.Combine(usb, "k5.kbl"));
+                UserSettings.Reset();
+                var list = UserSettings.RecentKeyboards;
+                Assert(list.Count == UserSettings.RecentMax && list[0] == Path.Combine(usb, "k5.kbl") && list[1] == Path.Combine(usb, $"k{UserSettings.RecentMax + 2}.kbl")
+                       && list.Count(p => p.EndsWith("k5.kbl")) == 1, "at most ten, newest first, each once, kept in user.xml");
+            }
+            finally
+            {
+                UserData.DirectoryOverride = savedData; UserSettings.Reset();
+                try { Directory.Delete(work, true); } catch { }
             }
         }
     }

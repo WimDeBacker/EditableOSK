@@ -38,7 +38,6 @@
 
   <!-- Toolbar tooltips -->
   <String key="tip: Load"               value="Charger un fichier de disposition" />
-  <String key="tip: Save"               value="Enregistrer le fichier de disposition" />
   <String key="tip: Undo"               value="Annuler la dernière modification" />
   <String key="tip: Redo"               value="Rétablir la modification annulée" />
   <String key="tip: Edit mode"          value="Passer en mode édition" />
@@ -97,7 +96,6 @@
 
   <!-- Toolbar button labels -->
   <String key="tb: Load"      value="Charger" />
-  <String key="tb: Save"      value="Enreg." />
   <String key="tb: Undo"      value="Annuler" />
   <String key="tb: Redo"      value="Rétablir" />
   <String key="tb: Edit"      value="Modifier" />
@@ -208,16 +206,20 @@
   <String key="startup: title"           value="Démarrer avec Windows" />
   <String key="startup: failed msg"      value="Windows n’a pas permis de modifier ce réglage." />
   <String key="tip: Background"                  value="Couleur de la fenêtre du clavier derrière les touches. Cliquez pour choisir." />
-  <String key="tip: Save settings"               value="Appliquer les modifications et enregistrer le fichier de disposition." />
   <String key="tip: Save settings as"            value="Appliquer les modifications et enregistrer le fichier de disposition sous un nouveau nom." />
-  <String key="kbd: Load title"                  value="Charger une disposition" />
-  <String key="kbd: Load msg"                    value="Le chargement remplace immédiatement le clavier actuel. Les modifications faites dans cette fenêtre sont perdues, et Annuler ne peut pas défaire le chargement.&#10;&#10;Continuer ?" />
+  <String key="tip: Load keyboard"               value="Applique les modifications, puis vous laisse choisir un autre clavier à ouvrir." />
   <String key="first run: title"                 value="Bienvenue" />
   <String key="first run: intro"                 value="Choisissez comment le clavier démarre. La langue détermine aussi les suggestions de mots. Vous pourrez tout modifier plus tard en mode édition." />
   <String key="first run: arrangement"           value="Disposition des touches" />
   <String key="first run: language"              value="Langue du clavier" />
   <String key="layouts: title"                   value="Ouvrir un clavier" />
-  <String key="layouts: hint"                    value="Choisissez l’un des claviers fournis, ou ouvrez un autre fichier." />
+  <String key="layouts: hint"                    value="Choisissez l’un de vos claviers ou un clavier fourni, ou ouvrez un autre fichier." />
+  <String key="layouts: mine"                    value="Mes claviers" />
+  <String key="layouts: mine none"               value="Aucun pour l’instant. Un clavier fourni que vous modifiez est gardé ici." />
+  <String key="layouts: ready"                   value="Claviers fournis" />
+  <String key="layouts: changed"                 value="{0} (modifié)" />
+  <String key="layouts: changed hint"            value="Votre copie modifiée d’un clavier fourni." />
+  <String key="layouts: elsewhere"               value="Du dossier {0}." />
   <String key="layouts: other"                   value="Autre fichier…" />
   <String key="layouts: open"                    value="Ouvrir" />
   <String key="layouts: none"                    value="Aucun clavier fourni n’a été trouvé." />
@@ -380,7 +382,7 @@
   <String key="wiz: Preview"                     value="Aperçu" />
   <String key="wiz: Language"                    value="Langue du clavier" />
   <String key="Info"                             value="I&amp;nfos" />
-  <String key="Export as text…"                  value="En texte…" />
+  <String key="Export as text…"                  value="Enregistrer en texte…" />
   <String key="tip: Export as text"              value="Enregistre les touches de ce clavier dans un simple fichier texte : une ligne par rangée, un mot par touche. Vous pouvez le modifier à la main et le coller dans l’assistant Nouveau clavier. Les couleurs, les groupes et les paramètres n’y figurent pas." />
   <String key="info: language hint"              value="Ces textes sont dans la langue du clavier (Général › Langue du clavier). Choisissez-y une autre langue pour écrire aussi les textes dans cette langue." />
   <String key="info: Program"                    value="Programme" />
@@ -504,6 +506,16 @@
   <String key="wp: Export learned words"         value="Exporter les mots appris" />
   <String key="wp: Import…"                      value="Importer…" />
   <String key="wp: Import learned words"         value="Importer des mots appris" />
+  <String key="wp: Learned words…"               value="Mots appris…" />
+  <String key="wp: tip learned words"            value="Affiche les mots appris de votre saisie et permet d’en retirer un qui gêne." />
+  <String key="learned: title"                   value="Mots appris" />
+  <String key="learned: hint"                    value="Les mots que la prédiction a appris de votre saisie, et combien de fois vous les avez utilisés. Retirer agit tout de suite." />
+  <String key="learned: none"                    value="Aucun mot appris pour l’instant." />
+  <String key="learned: remove"                  value="Retirer" />
+  <String key="learned: tip remove"              value="Oublie le mot sélectionné. S’il est saisi à nouveau, il est appris de nouveau depuis le début." />
+  <String key="learned: new word"                value="Ajouté par le programme : Retirer l’oublie complètement." />
+  <String key="learned: base word"               value="Dans la liste de mots : Retirer remet son utilisation à 0." />
+  <String key="learned: close"                   value="Fermer" />
   <String key="wp: tip import"                   value="Ajoute les mots appris d’un fichier créé avec Exporter aux mots appris sur cet ordinateur. Rien de ce qui a été appris ici n’est supprimé ; les compteurs sont additionnés." />
   <String key="wp: import confirm"               value="Ajouter les mots appris de « {0} » aux mots appris sur cet ordinateur ? Les compteurs sont additionnés. Le fichier actuel est conservé comme sauvegarde (.bak)." />
   <String key="wp: Import done"                  value="Ajoutés : {0} mots, {1} paires de mots et {2} candidats." />

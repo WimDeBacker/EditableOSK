@@ -38,7 +38,6 @@
 
   <!-- Toolbar tooltips -->
   <String key="tip: Load"               value="Lay-outbestand laden" />
-  <String key="tip: Save"               value="Lay-outbestand opslaan" />
   <String key="tip: Undo"               value="Laatste bewerking ongedaan maken" />
   <String key="tip: Redo"               value="Ongedaan gemaakte bewerking opnieuw uitvoeren" />
   <String key="tip: Edit mode"          value="Overschakelen naar bewerkingsmodus" />
@@ -97,7 +96,6 @@
 
   <!-- Toolbar button labels -->
   <String key="tb: Load"      value="Laden" />
-  <String key="tb: Save"      value="Opslaan" />
   <String key="tb: Undo"      value="Ongedaan" />
   <String key="tb: Redo"      value="Opnieuw" />
   <String key="tb: Edit"      value="Bewerken" />
@@ -207,16 +205,20 @@
   <String key="startup: title"           value="Starten met Windows" />
   <String key="startup: failed msg"      value="Windows liet niet toe deze instelling te veranderen." />
   <String key="tip: Background"                  value="Kleur van het toetsenbordvenster achter de toetsen. Klik om te kiezen." />
-  <String key="tip: Save settings"               value="De wijzigingen toepassen en het lay-outbestand opslaan." />
   <String key="tip: Save settings as"            value="De wijzigingen toepassen en het lay-outbestand onder een nieuwe naam opslaan." />
-  <String key="kbd: Load title"                  value="Een lay-out laden" />
-  <String key="kbd: Load msg"                    value="Laden vervangt het huidige toetsenbord meteen. Wijzigingen die in dit venster zijn gemaakt gaan verloren en Annuleren maakt het laden niet ongedaan.&#10;&#10;Doorgaan?" />
+  <String key="tip: Load keyboard"               value="Past de wijzigingen toe en laat je dan een ander toetsenbord kiezen om te openen." />
   <String key="first run: title"                 value="Welkom" />
   <String key="first run: intro"                 value="Kies hoe het toetsenbord start. De taal bepaalt ook de woordvoorspelling. U kunt dit later allemaal aanpassen in de bewerkmodus." />
   <String key="first run: arrangement"           value="Toetsenbordindeling" />
   <String key="first run: language"              value="Toetsenbordtaal" />
   <String key="layouts: title"                   value="Een toetsenbord openen" />
-  <String key="layouts: hint"                    value="Kies een van de meegeleverde toetsenborden, of open een ander bestand." />
+  <String key="layouts: hint"                    value="Kies een van je toetsenborden of een meegeleverd, of open een ander bestand." />
+  <String key="layouts: mine"                    value="Mijn toetsenborden" />
+  <String key="layouts: mine none"               value="Nog geen. Een meegeleverd toetsenbord dat je aanpast, komt hier." />
+  <String key="layouts: ready"                   value="Meegeleverde toetsenborden" />
+  <String key="layouts: changed"                 value="{0} (aangepast)" />
+  <String key="layouts: changed hint"            value="Je aangepaste kopie van een meegeleverd toetsenbord." />
+  <String key="layouts: elsewhere"               value="Uit de map {0}." />
   <String key="layouts: other"                   value="Ander bestand…" />
   <String key="layouts: open"                    value="Openen" />
   <String key="layouts: none"                    value="Er zijn geen meegeleverde toetsenborden gevonden." />
@@ -383,7 +385,7 @@
   <String key="wiz: Preview"               value="Voorbeeld" />
   <String key="wiz: Language"               value="Taal van het toetsenbord" />
   <String key="Info"                        value="I&amp;nfo" />
-  <String key="Export as text…"             value="Als tekst…" />
+  <String key="Export as text…"             value="Opslaan als tekst…" />
   <String key="tip: Export as text"         value="Slaat de toetsen van dit toetsenbord op als gewoon tekstbestand: één rij per regel, één toets per woord. Je kunt het met de hand aanpassen en in de wizard Nieuw toetsenbord plakken. Kleuren, groepen en instellingen staan er niet in." />
   <String key="info: language hint"         value="Deze teksten staan in de taal van het toetsenbord (Algemeen › Taal van het toetsenbord). Kies daar een andere taal om de teksten ook in die taal te schrijven." />
   <String key="info: Program"               value="Programma" />
@@ -509,6 +511,16 @@
   <String key="wp: Export learned words" value="Geleerde woorden exporteren" />
   <String key="wp: Import…"              value="Importeren…" />
   <String key="wp: Import learned words" value="Geleerde woorden importeren" />
+  <String key="wp: Learned words…"       value="Geleerde woorden…" />
+  <String key="wp: tip learned words"    value="Toon de woorden die uit je typen zijn geleerd, en verwijder een woord dat in de weg zit." />
+  <String key="learned: title"           value="Geleerde woorden" />
+  <String key="learned: hint"            value="De woorden die woordvoorspelling uit je typen heeft geleerd, en hoe vaak je ze gebruikte. Verwijderen werkt meteen." />
+  <String key="learned: none"            value="Nog geen geleerde woorden." />
+  <String key="learned: remove"          value="Verwijderen" />
+  <String key="learned: tip remove"      value="Vergeet het geselecteerde woord. Typ je het opnieuw, dan wordt het weer vanaf het begin geleerd." />
+  <String key="learned: new word"        value="Door het programma toegevoegd: Verwijderen vergeet het helemaal." />
+  <String key="learned: base word"       value="Staat in de woordenlijst: Verwijderen zet het gebruik terug op 0." />
+  <String key="learned: close"           value="Sluiten" />
   <String key="wp: tip import"           value="Voeg de geleerde woorden uit een bestand dat met Exporteren is gemaakt toe aan de woorden die op deze pc zijn geleerd. Er wordt niets verwijderd; de tellers worden opgeteld." />
   <String key="wp: import confirm"       value="De geleerde woorden uit &quot;{0}&quot; toevoegen aan de woorden die op deze pc zijn geleerd? De tellers worden opgeteld. Het bestand zoals het nu is, blijft bewaard als back-up (.bak)." />
   <String key="wp: Import done"          value="Toegevoegd: {0} woorden, {1} woordparen en {2} kandidaten." />

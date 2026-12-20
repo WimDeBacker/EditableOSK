@@ -178,7 +178,6 @@ namespace OnScreenKeyboard
         private ToolbarButton _btnEditKeyboard; // toolbar: open keyboard editor
         private ToolbarButton _btnNew;        // toolbar: new keyboard wizard
         private ToolbarButton _btnLoad;       // toolbar: load layout file
-        private ToolbarButton _btnSave;       // toolbar: save layout file
         private ToolbarButton _btnUndo;       // toolbar: undo last edit
         private ToolbarButton _btnRedo;       // toolbar: redo last undone edit
         private Label         _lblFilename;   // toolbar: current file name
@@ -720,7 +719,7 @@ namespace OnScreenKeyboard
 
             _btnNew          = MakeBtn("file.svg",             Lang.T("tb: New"));
             _btnLoad         = MakeBtn("load.svg",            Lang.T("tb: Load"));
-            _btnSave         = MakeBtn("save.svg",            Lang.T("tb: Save"));
+            // No Save: every change is saved at once (a ready-made or read-only keyboard becomes a copy in the person's folder); owner 2026-12-20.
             _btnUndo         = MakeBtn("undo.svg",            Lang.T("tb: Undo"));
             _btnRedo         = MakeBtn("redo.svg",            Lang.T("tb: Redo"));
             _btnEdit         = MakeBtn("editKey.svg",         Lang.T("tb: Edit"));
@@ -739,7 +738,6 @@ namespace OnScreenKeyboard
 
             _btnNew.Click          += (s, e) => OpenNewWizard();
             _btnLoad.Click         += (s, e) => LoadSettings();
-            _btnSave.Click         += (s, e) => SaveSettings(false);
             _btnUndo.Click         += (s, e) => Undo();
             _btnRedo.Click         += (s, e) => Redo();
             _btnEdit.Click         += (s, e) => SetMode(Mode.Edit);
@@ -760,11 +758,10 @@ namespace OnScreenKeyboard
             int W = _toolbar.ClientSize.Width;
             if (W < 50) return;
 
-            // Left side: New, Load, Save, Undo, Redo
+            // Left side: New, Load, Undo, Redo
             int lx = 2;
             _btnNew.SetBounds(lx,  y, 56, h); lx += 56 + gap;
             _btnLoad.SetBounds(lx, y, 60, h); lx += 60 + gap;
-            _btnSave.SetBounds(lx, y, 60, h); lx += 60 + gap;
             _btnUndo.SetBounds(lx, y, 64, h); lx += 64 + gap;
             _btnRedo.SetBounds(lx, y, 64, h); lx += 64 + gap;
 
@@ -991,7 +988,6 @@ namespace OnScreenKeyboard
             // Row 1 button labels
             if (_btnNew          != null) _btnNew.Text          = Lang.T("tb: New");
             if (_btnLoad         != null) _btnLoad.Text         = Lang.T("tb: Load");
-            if (_btnSave         != null) _btnSave.Text         = Lang.T("tb: Save");
             if (_btnUndo         != null) _btnUndo.Text         = Lang.T("tb: Undo");
             if (_btnRedo         != null) _btnRedo.Text         = Lang.T("tb: Redo");
             if (_btnEdit         != null) _btnEdit.Text         = Lang.T("tb: Edit");
@@ -1035,7 +1031,6 @@ namespace OnScreenKeyboard
             // Row 1
             _toolTip.SetToolTip(_btnNew,       Lang.T("tip: New"));
             _toolTip.SetToolTip(_btnLoad,      Lang.T("tip: Load"));
-            _toolTip.SetToolTip(_btnSave,      Lang.T("tip: Save"));
             _toolTip.SetToolTip(_btnUndo,      Lang.T("tip: Undo"));
             _toolTip.SetToolTip(_btnRedo,      Lang.T("tip: Redo"));
             _toolTip.SetToolTip(_btnEdit,         Lang.T("tip: Edit mode"));
@@ -3693,14 +3688,9 @@ namespace OnScreenKeyboard
         /// </summary>
         private void OpenKeyboardEditor()
         {
-            // Save / Save As are not callbacks any more: the dialog applies the edits and closes with a FileAction, and the file
-            // is written below, AFTER the results were copied into _theme / _window / _meta (the old dialog saved the previous values).
-            // Load stays a callback (it asks the user first and replaces the keyboard at once); it returns whether a file was loaded.
-            using var dlg = new KeyboardEditorForm(_theme, _window, _meta, this,
-                onLoad:      () => LoadSettings(),
-                groups:      _layout.Groups,
-                getGroups:   () => _layout.Groups,
-                getSettings: () => (_theme, _window, _meta));
+            // Save As, Load and Save as text are no callbacks: the dialog applies the edits and closes with a FileAction, which is carried out
+            // below, AFTER the results were copied into _theme / _window / _meta. So Load loses no edit and needs no question (owner 2026-12-20).
+            using var dlg = new KeyboardEditorForm(_theme, _window, _meta, this, groups: _layout.Groups);
             if (dlg.ShowDialog(this) != DialogResult.OK)
             {
                 if (dlg.ResetRequested) ResetProgram();
@@ -3741,9 +3731,9 @@ namespace OnScreenKeyboard
             RefreshAllButtons();
             ApplyWPTags();
             AutoSave();
-            // The user pressed Save or Save As in the dialog: write the layout file now, with the values that were just applied.
-            if (dlg.FileAction == KeyboardFileAction.Save)        SaveSettings(false);
-            else if (dlg.FileAction == KeyboardFileAction.SaveAs) SaveSettings(true);
+            // The person pressed Save As, Load or Save as text in the dialog: carried out now, with the values that were just applied.
+            if (dlg.FileAction == KeyboardFileAction.SaveAs)          SaveSettings(true);
+            else if (dlg.FileAction == KeyboardFileAction.Load)       LoadSettings();
             else if (dlg.FileAction == KeyboardFileAction.ExportText) ExportAsText();
         }
 
@@ -3790,21 +3780,29 @@ namespace OnScreenKeyboard
             }
 
             string path = _currentFilePath ?? SettingsManager.DefaultPath;
-            // Not writable (a layout installed with the program) or no file yet: ask where to save, in the Documents folder.
+            // Not writable (a layout installed with the program) or no file yet: ask where to save, in the folder for the person's own
+            // keyboards (Documents\EditableOSK). A file of the person's own is offered where it is.
             bool readOnlyHere = _currentFilePath != null && !UserData.MayWriteLayout(_currentFilePath);
-            if (saveAs || _currentFilePath == null || readOnlyHere)
+            // The program's own settings file is no file of the person's (after a restart a changed ready-made keyboard is open from it):
+            // Save asks too, so the keyboard ends up in a file that can be found.
+            if (saveAs || _currentFilePath == null || readOnlyHere || IsSettingsFile(_currentFilePath))
             {
+                bool ownFile = !readOnlyHere && _currentFilePath != null && !IsSettingsFile(_currentFilePath);
                 using var dlg = new SaveFileDialog
                 { Title="Save",Filter="Keyboard layouts (*.kbl)|*.kbl|All files (*.*)|*.*",
-                  DefaultExt="kbl",FileName=readOnlyHere || _currentFilePath == null ? Path.Combine(UserData.DocumentsFolder, Path.GetFileName(_currentFilePath ?? "keyboard.kbl")) : path };
+                  DefaultExt="kbl",FileName=ownFile ? path : Path.Combine(UserData.EnsureKeyboardsFolder(), OfferedFileName()) };
                 if (dlg.ShowDialog(DialogOwner()) != DialogResult.OK) return;
                 path = dlg.FileName;
             }
+            // Only the copy of a ready-made keyboard in the person's folder is marked as one (todo 11.5): saved under another name or
+            // elsewhere, it is a keyboard of its own.
+            if (!string.IsNullOrEmpty(_meta.Origin) && !SamePath(path, UserData.OwnCopyPath(_meta.Origin))) _meta.Origin = "";
             try
             {
                 _meta.LastFile = path;
                 SettingsManager.SaveSettings(_layout, _theme, _window, _meta, path);
                 _currentFilePath = path;
+                RememberIfElsewhere(path);
                 UpdateFilenameLabel();
                 if (path != SettingsManager.DefaultPath)
                     SettingsManager.SaveSettings(_layout, _theme, _window, _meta, SettingsManager.DefaultPath);
@@ -3815,6 +3813,20 @@ namespace OnScreenKeyboard
                     "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
+
+        /// <summary>True when <paramref name="path"/> is the program's own settings file (<c>settings.xml</c> in the data folder).</summary>
+        private static bool IsSettingsFile(string path) => SamePath(path, SettingsManager.DefaultPath);
+
+        /// <summary>True when the two paths name the same file (full paths, case ignored); false when either is not a valid path.</summary>
+        private static bool SamePath(string a, string b)
+        {
+            try { return string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase); }
+            catch { return false; }
+        }
+
+        /// <summary>The file name Save As offers: that of the open keyboard (a ready-made one keeps its name), else "keyboard.kbl".</summary>
+        private string OfferedFileName() =>
+            _currentFilePath != null && !IsSettingsFile(_currentFilePath) ? Path.GetFileName(_currentFilePath) : "keyboard.kbl";
 
         /// <summary>
         /// Opens the New Keyboard Wizard.  On success the created file is loaded
@@ -3836,12 +3848,12 @@ namespace OnScreenKeyboard
         /// </summary>
         private bool LoadSettings()
         {
-            // First the ready-made keyboards of the program (in its folder, where nobody looks) with their titles; "Other file…" goes on to the
-            // ordinary file dialog.
-            var ready = LayoutInfo.FromFolder(UserData.AppFolder, Lang.CurrentCode);
-            if (ready.Count > 0)
+            // First the list: the person's own keyboards (their folder, then those opened from elsewhere), then the ready-made keyboards of the
+            // program (in its folder, where nobody looks), with their titles; "Other file…" goes on to the ordinary file dialog.
+            var (mine, ready) = LayoutInfo.ForPicker(UserData.KeyboardsFolder, UserSettings.RecentKeyboards, UserData.ReadyMadeFolder, Lang.CurrentCode);
+            if (mine.Count + ready.Count > 0)
             {
-                using var pick = new LayoutPickerDialog(ready);
+                using var pick = new LayoutPickerDialog(mine, ready, _currentFilePath);
                 if (pick.ShowDialog(DialogOwner()) != DialogResult.OK) return false;
                 if (!pick.BrowseRequested && pick.ChosenPath != null)
                 {
@@ -3850,9 +3862,12 @@ namespace OnScreenKeyboard
                 }
             }
 
+            // "Other file…": the folder of the open keyboard when it is a file of the person's own, else the folder for their own keyboards.
+            bool ownFile = _currentFilePath != null && UserData.MayWriteLayout(_currentFilePath) && !IsSettingsFile(_currentFilePath);
             using var dlg = new OpenFileDialog
             { Title="Load",Filter="Keyboard layouts (*.kbl)|*.kbl|All files (*.*)|*.*",
-              FileName=_currentFilePath ?? SettingsManager.DefaultPath };
+              InitialDirectory = ownFile ? Path.GetDirectoryName(_currentFilePath) : UserData.EnsureKeyboardsFolder(),
+              FileName = ownFile ? Path.GetFileName(_currentFilePath) : "" };
             if (dlg.ShowDialog(DialogOwner()) != DialogResult.OK) return false;      // cancelled: nothing was loaded
             ApplyLoadedSettings(dlg.FileName);
             return true;
@@ -3945,19 +3960,21 @@ namespace OnScreenKeyboard
         {
             string settingsPath = SettingsManager.DefaultPath;
             string pathToLoad   = settingsPath;
+            var peekWindow = new WindowState();
             if (File.Exists(settingsPath))
             {
                 try
                 {
                     var peekTheme = new VisualTheme();
-                    var peekWindow = new WindowState();
                     var peekMeta = new LayoutMeta();
                     SettingsManager.LoadSettings(peekTheme, peekWindow, peekMeta, settingsPath);
                     string last = peekMeta.LastFile ?? "";
-                    if (!string.IsNullOrEmpty(last) && last != settingsPath && File.Exists(last))
+                    if (!string.IsNullOrEmpty(last) && !SamePath(last, settingsPath) && File.Exists(last))
                         pathToLoad = last;
                 }
                 catch { }
+                // A keyboard that is only in settings.xml (from an earlier version): moved to the person's folder once (todo 11.7).
+                if (SamePath(pathToLoad, settingsPath)) pathToLoad = MoveOutOfSettings(settingsPath) ?? settingsPath;
             }
             if (!File.Exists(pathToLoad)) return;
             try
@@ -3966,6 +3983,9 @@ namespace OnScreenKeyboard
                 if (loaded == null || !loaded.IsValid()) return;
                 _layout = loaded; _latchedMods.Clear(); _lockedMods.Clear();
                 _currentFilePath = pathToLoad;
+                // A protected keyboard (ready-made or read-only) keeps the window the person gave it: that is only in settings.xml (its own
+                // file is never written).
+                if (IsProtected(pathToLoad) && peekWindow.WindowWidth > 0 && peekWindow.WindowHeight > 0) _window.CopyFrom(peekWindow);
                 UpdateFilenameLabel();
                 BackColor = _theme.BackgroundColor; Opacity = _theme.Opacity;
                 ApplyTitlebarState();
@@ -3973,6 +3993,7 @@ namespace OnScreenKeyboard
                 LoadWordDatabase();
                 RebuildAllButtons();
                 Size = new Size(_window.WindowWidth, _window.WindowHeight);
+                RememberReadyMade();
                 WarnIfFontsMissing(_theme, _layout);
             }
             catch { }
@@ -4162,18 +4183,171 @@ namespace OnScreenKeyboard
         private void AutoSave()
         {
             if (_resetting) return;
+            bool unchangedReadyMade = CopyReadyMadeIfChanged();
             string path = _currentFilePath ?? SettingsManager.DefaultPath;
             // A layout in a folder this user cannot write to (a layout installed with the program, in Program Files): the changes go
             // to the user's own settings file, which the next start opens, and the original stays as it was.
             if (!UserData.MayWriteLayout(path)) path = SettingsManager.DefaultPath;
             try
             {
-                _meta.LastFile = path;
+                // An unchanged protected keyboard (ready-made or read-only): the next start opens that file again (its window size is taken from settings.xml), so
+                // a change after the restart still makes the person's copy (todo 11.7). Only what is in no other file names settings.xml.
+                _meta.LastFile = unchangedReadyMade ? _currentFilePath : path;
                 // A valid layout goes to the file and to the default file; a transiently invalid one (mid resize / merge)
                 // goes to a recovery file next to it, never over a good file the next start would reject.
                 SettingsManager.AutoSave(_layout, _theme, _window, _meta, path, SettingsManager.DefaultPath);
             }
             catch { }
+        }
+
+        // ── A changed ready-made keyboard becomes the person's own file (todo 11.5, keyboard_storage.md 4.2) ──────────────────────────
+        // The ready-made keyboards in the program's folder are never written. Before, their changes went to settings.xml only, and were lost
+        // as soon as another keyboard was opened (also by a layout key). Now the first change copies the keyboard to the folder for the
+        // person's own keyboards, under the same file name (so the layout keys still find their companions: next to the open file first),
+        // with <Info Origin="…"> naming the original; from then on the copy is the open file. Opening the ready-made keyboard again opens the
+        // original, and its next change makes another copy under a free name ("name (2).kbl"): nothing is ever overwritten or deleted
+        // (owner's decision 2026-12-20).
+
+        /// <summary>The keyboard as it was when the open ready-made keyboard was loaded (see <see cref="Fingerprint"/>); null for any other file.</summary>
+        private string _readyMadePrint;
+
+        /// <summary>
+        /// The keyboard as text, without what is no change of the keyboard itself: the size and place of the window (moving or resizing a
+        /// ready-made keyboard makes no copy) and the name of the last file.
+        /// </summary>
+        private string Fingerprint() => Fingerprint(_layout, _theme, _meta);
+
+        private static string Fingerprint(GridLayout layout, VisualTheme theme, LayoutMeta source)
+        {
+            var meta = source.Clone();
+            meta.LastFile = ""; meta.Origin = "";
+            return SettingsManager.ToXml(layout, theme, new WindowState(), meta);
+        }
+
+        /// <summary>The fingerprint of a keyboard file as it loads; null when it cannot be loaded.</summary>
+        private static string FingerprintOfFile(string path)
+        {
+            try
+            {
+                var theme = new VisualTheme(); var meta = new LayoutMeta();
+                var layout = SettingsManager.LoadSettings(theme, new WindowState(), meta, path);
+                return layout != null && layout.IsValid() ? Fingerprint(layout, theme, meta) : null;
+            }
+            catch { return null; }
+        }
+
+        /// <summary>
+        /// One-time move (todo 11.7, keyboard_storage.md 4.4): the keyboard of an earlier version that lives only in settings.xml (a changed
+        /// ready-made keyboard, or one never saved) becomes a file in the person's folder, so it is found again and no longer lost when another
+        /// keyboard is opened. A ready-made keyboard is recognised by its titles: unchanged, it is simply opened again; changed, it becomes its
+        /// copy with <c>Origin</c>: its own file name, or a free one ("azerty (2).kbl") when the folder already has a different file of that
+        /// name, which is kept. Any other keyboard is saved as "keyboard.kbl" (or a free name like it). An existing file is never overwritten.
+        /// Returns the file to open; null when there is nothing to move or the move fails (settings.xml is opened, as before).
+        /// </summary>
+        internal static string MoveOutOfSettings(string settingsPath)
+        {
+            try
+            {
+                var theme = new VisualTheme(); var window = new WindowState(); var meta = new LayoutMeta();
+                var layout = SettingsManager.LoadSettings(theme, window, meta, settingsPath);
+                if (layout == null || !layout.IsValid()) return null;
+                string print = Fingerprint(layout, theme, meta);
+
+                // Which ready-made keyboard it came from: the one with the same titles (copied along when it was opened).
+                string readyMade = null;
+                if (meta.Titles.Count > 0)
+                    foreach (var r in LayoutInfo.FromFolder(UserData.ReadyMadeFolder, "en"))
+                    {
+                        var info = SettingsManager.ReadInfo(r.Path);
+                        if (info == null) continue;
+                        var titles = info.Value.Titles;
+                        if (titles.Count == meta.Titles.Count && titles.All(kv => meta.Titles.TryGetValue(kv.Key, out var t) && t == kv.Value)) { readyMade = r.Path; break; }
+                    }
+                if (readyMade != null && FingerprintOfFile(readyMade) == print) return readyMade;      // not changed: open the ready-made keyboard
+
+                string folder = UserData.EnsureKeyboardsFolder();
+                string name = readyMade != null ? Path.GetFileName(readyMade) : "keyboard.kbl";
+                string target = Path.Combine(folder, name);
+                if (File.Exists(target) && FingerprintOfFile(target) == print) return target;     // already there (moved before)
+                target = FreeCopyPath(target);                                                     // a file of that name is kept: a free name
+                meta.Origin = readyMade != null ? name : "";
+                meta.LastFile = target;
+                SettingsManager.SaveSettings(layout, theme, window, meta, target);
+                SettingsManager.SaveSettings(layout, theme, window, meta, settingsPath);           // the next start opens the new file
+                return target;
+            }
+            catch (Exception ex)
+            {
+                Program.LogError("moving the keyboard out of settings.xml", ex);
+                return null;
+            }
+        }
+
+        /// <summary>Remembers the loaded keyboard when it is a protected one, to tell its first change (call once it is fully applied).</summary>
+        private void RememberReadyMade() => _readyMadePrint = IsProtected(_currentFilePath) ? Fingerprint() : null;
+
+        /// <summary>
+        /// True for a keyboard file the program does not write: a ready-made one (the program's folder) or one in a folder it cannot write
+        /// to (a protected network folder, a locked USB stick). Its first change makes a copy in the person's folder (owner 2026-12-20: with
+        /// no Save button, a change must never stay in settings.xml only).
+        /// </summary>
+        private static bool IsProtected(string path) =>
+            !string.IsNullOrEmpty(path) && !IsSettingsFile(path) && File.Exists(path) && !UserData.MayWriteLayout(path);
+
+        /// <summary>
+        /// Remembers a keyboard opened from a folder other than the person's own and the program's, for the list of Open a keyboard (todo 11.6).
+        /// </summary>
+        private static void RememberIfElsewhere(string path)
+        {
+            if (string.IsNullOrEmpty(path) || IsSettingsFile(path) || UserData.IsReadyMade(path) || UserData.IsInFolder(path, UserData.KeyboardsFolder)) return;
+            UserSettings.AddRecentKeyboard(path);
+        }
+
+        /// <summary>
+        /// The file for a new copy of the ready-made keyboard <paramref name="readyMade"/>: its own name in the person's folder, or the first free
+        /// "name (2).kbl", "name (3).kbl" … when that is taken. An existing file is never overwritten (owner's decision 2026-12-20).
+        /// </summary>
+        internal static string FreeCopyPath(string readyMade)
+        {
+            string first = UserData.OwnCopyPath(readyMade);
+            if (!File.Exists(first)) return first;
+            string folder = Path.GetDirectoryName(first), stem = Path.GetFileNameWithoutExtension(first);
+            for (int i = 2; ; i++)
+            {
+                string p = Path.Combine(folder, $"{stem} ({i}).kbl");
+                if (!File.Exists(p)) return p;
+            }
+        }
+
+        /// <summary>
+        /// Called by every <see cref="AutoSave"/>: when the open keyboard is a ready-made one and it differs from what was loaded, it is
+        /// written to the person's folder and goes on as that file: under its own name, or a free one when an earlier copy has it (see
+        /// <see cref="FreeCopyPath"/>; an existing file is never replaced).
+        /// </summary>
+        /// <returns>True when the open keyboard is a ready-made one that is still as it was loaded (nothing was copied).</returns>
+        private bool CopyReadyMadeIfChanged()
+        {
+            if (_readyMadePrint == null || !IsProtected(_currentFilePath) || !_layout.IsValid()) return false;
+            if (Fingerprint() == _readyMadePrint) return true;
+            string original = _currentFilePath, copy = null;
+            try
+            {
+                UserData.EnsureKeyboardsFolder();
+                copy = FreeCopyPath(original);
+                // Only a copy of a ready-made keyboard is marked as one; a copy of a read-only file elsewhere is a keyboard of its own.
+                _meta.Origin = UserData.IsReadyMade(original) ? Path.GetFileName(original) : "";
+                _meta.LastFile = copy;
+                SettingsManager.SaveSettings(_layout, _theme, _window, _meta, copy);
+                _currentFilePath = copy;
+                _readyMadePrint = null;
+                UpdateFilenameLabel();
+            }
+            catch (Exception ex)
+            {
+                _meta.Origin = "";            // stays the ready-made keyboard: AutoSave puts the change in settings.xml, as before
+                Program.LogError("copying the changed keyboard " + Path.GetFileName(original) + " to " + copy, ex);
+            }
+            return false;           // changed: copied, or (failed) kept in settings.xml, which then names itself as the last file
         }
 
         /// <summary>
@@ -4189,7 +4363,7 @@ namespace OnScreenKeyboard
                 string candidate = Path.Combine(Path.GetDirectoryName(_currentFilePath), path);
                 if (File.Exists(candidate)) return candidate;
             }
-            return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, path);
+            return Path.Combine(UserData.ReadyMadeFolder, path);     // the program's folder (a test run may name another)
         }
 
         /// <summary>
@@ -4228,6 +4402,7 @@ namespace OnScreenKeyboard
 
             _layout = loaded; _latchedMods.Clear(); _lockedMods.Clear();
             _currentFilePath = path;
+            RememberIfElsewhere(path);
             _history.Clear();
             _selectedCell = null;
             UpdateSelectedKeyLabel();
@@ -4243,6 +4418,7 @@ namespace OnScreenKeyboard
             if (fromLayoutKey) { if (_predictor.ShiftShouldBeLatched) LatchShiftForSentence(); }
             else _predictor.OnSentenceStart();
             Size = new Size(_window.WindowWidth, _window.WindowHeight);
+            RememberReadyMade();
             AutoSave();
             WarnIfFontsMissing(_theme, _layout, fromLayoutKey);
         }

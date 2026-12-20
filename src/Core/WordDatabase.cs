@@ -510,7 +510,7 @@ namespace OnScreenKeyboard
                         {
                             current = null;
                             string cv = reader.GetAttribute("value");
-                            if (!string.IsNullOrEmpty(cv))
+                            if (!string.IsNullOrEmpty(cv) && !IsSingleLetter(cv))
                             {
                                 int.TryParse(reader.GetAttribute("count"), out int cnt);
                                 candidates[cv] = cnt;
@@ -523,7 +523,7 @@ namespace OnScreenKeyboard
                             current = null;
                             string value = reader.GetAttribute("value");
                             int.TryParse(reader.GetAttribute("count"), out int count);
-                            if (!string.IsNullOrEmpty(value) && count > 0 &&
+                            if (!string.IsNullOrEmpty(value) && count > 0 && !IsSingleLetter(value) &&
                                 snap.ByExact.TryGetValue(value, out var entry))
                                 BumpPersonalUse(snap, entry, count);
                             break;
@@ -532,7 +532,7 @@ namespace OnScreenKeyboard
                         case "NewWord":
                         {
                             string value = reader.GetAttribute("value");
-                            if (string.IsNullOrEmpty(value)) { current = null; break; }
+                            if (string.IsNullOrEmpty(value) || IsSingleLetter(value)) { current = null; break; }   // learned by an older version: dropped
                             int.TryParse(reader.GetAttribute("frequency"),   out int freq);
                             int.TryParse(reader.GetAttribute("personalUse"), out int use);
 
@@ -563,7 +563,7 @@ namespace OnScreenKeyboard
                             if (current != null && current.NextWords.Count < MaxNextWords)
                             {
                                 string nv = reader.GetAttribute("value");
-                                if (!string.IsNullOrEmpty(nv))
+                                if (!string.IsNullOrEmpty(nv) && !IsSingleLetter(nv))
                                 {
                                     int.TryParse(reader.GetAttribute("frequency"),   out int nfreq);
                                     int.TryParse(reader.GetAttribute("personalUse"), out int nuse);
@@ -579,7 +579,7 @@ namespace OnScreenKeyboard
                             string word = reader.GetAttribute("word");
                             string next = reader.GetAttribute("next");
                             int.TryParse(reader.GetAttribute("count"), out int count);
-                            if (!string.IsNullOrEmpty(word) && !string.IsNullOrEmpty(next) && count > 0 &&
+                            if (!string.IsNullOrEmpty(word) && !string.IsNullOrEmpty(next) && count > 0 && !IsSingleLetter(next) &&
                                 snap.ByExact.TryGetValue(word, out var prevEntry))
                             {
                                 var pair = prevEntry.NextWords.Find(
@@ -594,7 +594,7 @@ namespace OnScreenKeyboard
                             current = null;
                             string word = reader.GetAttribute("word");
                             string next = reader.GetAttribute("next");
-                            if (!string.IsNullOrEmpty(word) && !string.IsNullOrEmpty(next) &&
+                            if (!string.IsNullOrEmpty(word) && !string.IsNullOrEmpty(next) && !IsSingleLetter(next) &&
                                 snap.ByExact.TryGetValue(word, out var prevEntry) &&
                                 prevEntry.NextWords.Count < MaxNextWords)
                             {
@@ -976,6 +976,7 @@ namespace OnScreenKeyboard
         public static void RecordWord(string previousWord, string word)
         {
             if (!_isLoaded || !LearningEnabled || string.IsNullOrEmpty(word)) return;
+            if (IsSingleLetter(word)) return;          // never learned: not as a word, a candidate or the end of a word pair
 
             var snap = _snapshot;
 
@@ -1050,6 +1051,13 @@ namespace OnScreenKeyboard
                 }
             }
         }
+
+        /// <summary>
+        /// A word of one character ("o", "a", "u", "I"). Never learned (owner, 2026-12-20): such a "word" is mostly part of an abbreviation
+        /// ("o.a.", "i.e."), an initial or a list marker, and once learned it is suggested before real words. A single letter that is in the
+        /// base list stays there and is suggested as before; a learned file that still holds one is read without it.
+        /// </summary>
+        internal static bool IsSingleLetter(string word) => word != null && word.Length == 1;
 
         // Shared ranking order for a WordEntry.NextWords list: personal use
         // first, base frequency as tie-break, both descending. Used by
@@ -1149,6 +1157,59 @@ namespace OnScreenKeyboard
             bool removed = _snapshot.Candidates.Remove(word);
             if (removed) _dirty = true;
             return removed;
+        }
+
+        /// <summary>
+        /// The words the program has learned: every word it added itself (a promoted candidate, <c>IsNew</c>) and every word of the base
+        /// list the person has used (<c>Count</c> is the personal use), most used first. Empty if no database is loaded.
+        /// </summary>
+        public static IReadOnlyList<(string Word, int Count, bool IsNew)> GetLearnedWords() =>
+            _snapshot.ByExact.Values
+                .Where(e => !e.IsFromBase || e.PersonalUseCount > 0)
+                .OrderByDescending(e => e.PersonalUseCount)
+                .ThenBy(e => e.Word, StringComparer.OrdinalIgnoreCase)
+                .Select(e => (e.Word, e.PersonalUseCount, !e.IsFromBase))
+                .ToList();
+
+        /// <summary>
+        /// Forgets a learned word (Edit Keyboard › Word prediction › Learned words). A word the program added itself goes completely: the
+        /// word with its own word pairs, and every learned pair that leads to it (otherwise it would still be suggested after the word
+        /// before it). A word of the base list keeps its place in the list and its pairs, and only its personal use goes back to 0.
+        /// Typed again, the word is learned again from the start. Saved by the next save, like every other change; UI thread only.
+        /// </summary>
+        /// <returns><c>true</c> if the word was a learned word and was forgotten.</returns>
+        public static bool ForgetWord(string word)
+        {
+            if (string.IsNullOrEmpty(word) || !_isLoaded) return false;
+            var snap = _snapshot;
+            if (!snap.ByExact.TryGetValue(word, out var entry)) return false;
+            if (entry.IsFromBase)
+            {
+                if (entry.PersonalUseCount == 0) return false;
+                entry.PersonalUseCount = 0;
+                snap.ByPersonalUse.Remove(entry);
+            }
+            else
+            {
+                snap.ByExact.Remove(word);
+                snap.ByFrequency.Remove(entry);
+                snap.ByPersonalUse.Remove(entry);
+                foreach (var other in snap.ByExact.Values)
+                {
+                    bool changed = false;
+                    for (int i = other.NextWords.Count - 1; i >= 0; i--)
+                    {
+                        var n = other.NextWords[i];
+                        if (!string.Equals(n.Word, word, StringComparison.Ordinal)) continue;
+                        if (n.IsFromBase) n.PersonalUseCount = 0;          // a pair of the base list stays, as it came
+                        else other.NextWords.RemoveAt(i);
+                        changed = true;
+                    }
+                    if (changed) other.NextWords.Sort(RankPairs);
+                }
+            }
+            _dirty = true;
+            return true;
         }
 
         /// <summary>
