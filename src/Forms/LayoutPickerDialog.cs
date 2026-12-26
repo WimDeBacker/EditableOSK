@@ -171,6 +171,29 @@ namespace OnScreenKeyboard
             ActiveControl = _list.SelectedIndex >= 0 ? _list : _mine;
         }
 
+        /// <summary>
+        /// Lets the person choose a keyboard file: the two lists, and the ordinary file dialog after "Other file…" (or when there is nothing to
+        /// list). Used by Open a keyboard and by a layout key in the Key Editor. Returns null when it was cancelled.
+        /// </summary>
+        /// <param name="current">The keyboard whose row is selected, or null.</param>
+        /// <param name="browseFolder">The folder the file dialog starts in.</param>
+        internal static string Pick(IWin32Window owner, string current, string browseFolder, string browseFile = "")
+        {
+            var (mine, ready) = LayoutInfo.ForPicker(UserData.KeyboardsFolder, UserSettings.RecentKeyboards, UserData.ReadyMadeFolder, Lang.CurrentCode);
+            if (mine.Count + ready.Count > 0)
+            {
+                using var pick = new LayoutPickerDialog(mine, ready, current);
+                if (pick.ShowDialog(owner) != DialogResult.OK) return null;
+                if (!pick.BrowseRequested && pick.ChosenPath != null) return pick.ChosenPath;
+            }
+            using var dlg = new OpenFileDialog
+            {
+                Title = Lang.StripMnemonic(Lang.T("layouts: title")), Filter = "Keyboard layouts (*.kbl)|*.kbl|All files (*.*)|*.*",
+                InitialDirectory = browseFolder, FileName = browseFile,
+            };
+            return dlg.ShowDialog(owner) == DialogResult.OK ? dlg.FileName : null;
+        }
+
         /// <summary>A list in a 1 px frame, like the list of the Group Editor: its colour is the control boundary and shows the focus. Three rows high.</summary>
         private Panel Framed(TouchList list, string nameKey, string emptyKey, IReadOnlyList<LayoutInfo> items)
         {

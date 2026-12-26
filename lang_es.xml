@@ -307,6 +307,7 @@
   <String key="scan: sound both"                 value="Ambos" />
   <String key="scan: hint"                       value="Esc pone el barrido en pausa. Pulse la tecla de selección para reanudarlo." />
   <String key="scan: key taken"                  value="Esa tecla es el otro pulsador. Elija otra tecla." />
+  <String key="scan: no modifier"                value="Mayús, Ctrl y Alt no pueden ser un pulsador. Elija otra tecla." />
   <String key="Space"                            value="Espacio" />
   <String key="wp: nothing to export"            value="La exportación estará disponible cuando se hayan aprendido palabras." />
   <String key="wp: no candidates"                value="Aún no hay candidatos." />
@@ -469,8 +470,6 @@
   <String key="wiz: more capital"                value="mayúscula tal cual" />
   <String key="wiz: paste hint 2"                value="Teclas especiales: [Enter] [Backspace] [Tab] [Space] [Up] [Down] [Left] [Right]" />
   <String key="wiz: paste hint 3"                value="&quot;frase entre comillas&quot; es una sola tecla; _ es una tecla vacía." />
-  <String key="wiz: Select layout"               value="Seleccionar un archivo de distribución existente" />
-  <String key="wiz: Select theme file"           value="Seleccionar el archivo de distribución del que copiar el tema" />
   <String key="wiz: copy info"                   value="Las teclas se copiarán de: {0}" />
   <String key="wiz: preview description"        value="{0} filas, {1} columnas; la última columna de la primera fila contiene la tecla de engranaje." />
   <String key="wiz: p2 sub blank"                value="Elija cuántas filas y columnas tiene el teclado. Se añade una última columna para el botón de configuración." />

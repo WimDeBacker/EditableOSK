@@ -37,6 +37,7 @@ namespace OnScreenKeyboard
         // These constants let us call Windows API functions that WinForms
         // does not expose directly.
         private const int WS_EX_NOACTIVATE = 0x08000000;
+        private const int WS_EX_COMPOSITED = 0x02000000;
         private static readonly IntPtr HWND_TOPMOST   = new IntPtr(-1);
         private static readonly IntPtr HWND_NOTOPMOST = new IntPtr(-2);
         private const uint SWP_NOMOVE = 0x0002, SWP_NOSIZE = 0x0001, SWP_NOACTIVATE = 0x0010;
@@ -74,7 +75,7 @@ namespace OnScreenKeyboard
 
         /// <summary>
         /// Tells Windows to keep this window above all other windows (or removes
-        /// that guarantee) depending on the <see cref="WindowState.AlwaysOnTop"/> setting.
+        /// that guarantee) depending on the <see cref="PersonalSettings.AlwaysOnTop"/> setting of the person.
         /// Uses <c>SetWindowPos</c> with <c>SWP_NOACTIVATE</c> so the call does not
         /// steal focus.
         /// </summary>
@@ -86,7 +87,7 @@ namespace OnScreenKeyboard
             // A disabled keyboard is under a modal window that is not necessarily a visible owned form yet (it is being created) or at all
             // (a file dialog or message box owned by handle only): also not raised then.
             if (!Enabled || OwnedForms.Any(f => f.Visible)) return;
-            var target = _window.AlwaysOnTop ? HWND_TOPMOST : HWND_NOTOPMOST;
+            var target = _personal.AlwaysOnTop ? HWND_TOPMOST : HWND_NOTOPMOST;
             SetWindowPos(Handle, target, 0, 0, 0, 0,
                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         }
@@ -113,7 +114,16 @@ namespace OnScreenKeyboard
             // WS_EX_NOACTIVATE: clicking keyboard never steals focus from target app.
             // WS_EX_TOOLWINDOW removed — it caused a small non-standard title bar and
             // suppressed minimize/maximize buttons. The taskbar button stays (ShowInTaskbar = true).
-            get { var cp = base.CreateParams; cp.ExStyle |= WS_EX_NOACTIVATE | 0x02000000; return cp; }  // 0x02000000 = WS_EX_COMPOSITED
+            // WS_EX_COMPOSITED (all controls painted in one go: no flicker while the window is resized by its border) only with a title bar.
+            // Without one Windows does not paint the part that is added when the window grows (a wider keyboard, the toolbars of Edit mode):
+            // one looked through the keyboard there. Such a window has no border to resize it by, so nothing is lost.
+            get
+            {
+                var cp = base.CreateParams;
+                cp.ExStyle |= WS_EX_NOACTIVATE;
+                if (FormBorderStyle != FormBorderStyle.None) cp.ExStyle |= WS_EX_COMPOSITED;
+                return cp;
+            }
         }
 
         // ── State ────────────────────────────────────────────────────
@@ -122,6 +132,14 @@ namespace OnScreenKeyboard
         internal VisualTheme  _theme  = new VisualTheme();
         internal WindowState  _window = new WindowState();
         internal LayoutMeta   _meta   = new LayoutMeta();
+        /// <summary>
+        /// The person's settings (todo P12): sticky modifiers, hold to edit, the timing aid, always on top, the title bar, remember typed words,
+        /// and the person's corner labels and transparency, which go before the keyboard's. The same for every keyboard; the copies in _meta and
+        /// _window are not used. Read again with <see cref="RefreshPersonal"/> after UserSettings.SetPersonal.
+        /// </summary>
+        internal PersonalSettings _personal = UserSettings.Personal;
+
+        private void RefreshPersonal() => _personal = UserSettings.Personal;
 
         private enum Mode { Normal, Edit }
 
@@ -349,16 +367,17 @@ namespace OnScreenKeyboard
             string _icoPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "icons", "onscreenkeyboard.ico");
             if (File.Exists(_icoPath)) Icon = new Icon(_icoPath);
             BackColor       = _theme.BackgroundColor;
-            Opacity         = _theme.Opacity;
+            Opacity         = _personal.OpacityFor(_theme.Opacity);
             TopMost         = true;
             // A taskbar button, like the Windows on-screen keyboard has: a minimized keyboard stays visible and one click restores it
             // (WS_EX_NOACTIVATE does not keep a window off the taskbar; only WS_EX_TOOLWINDOW does, and that is not used).
             ShowInTaskbar   = true;
-            MinimumSize     = new Size(400, 150);
+            MinimumSize     = new Size(OnScreenKeyboard.WindowState.MinWidth, OnScreenKeyboard.WindowState.MinHeight);
             Size            = new Size(1050, 290);
             FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox     = false;
-            StartPosition   = FormStartPosition.CenterScreen;
+            StartPosition   = FormStartPosition.Manual;                          // see PlaceKeyboard
+            Location        = Screen.FromPoint(Cursor.Position).WorkingArea.Location;   // the screen a keyboard that was never placed opens on
             Font            = new Font("Arial", 9f, FontStyle.Bold);
             KeyPreview      = true;
 
@@ -406,21 +425,27 @@ namespace OnScreenKeyboard
                 if (CanLoadLayout(startupLayout)) ApplyLoadedSettings(startupLayout);
                 else Shown += (s, e) => BeginInvoke((Action)(() => ApplyLoadedSettings(startupLayout)));
             }
+            PlaceKeyboard(Size);
             // Layout files handed over by a double-click while this keyboard is running (see LayoutLaunch).
             Shown += (s, e) => LayoutLaunch.Listen(path =>
             {
                 try { if (IsHandleCreated && !IsDisposed) BeginInvoke((Action)(() => OpenLayoutFromOutside(path))); } catch { }
             });
 
+            // The person moved or resized the window: this is the place of the open keyboard from now on (before AutoSave: a copy it makes
+            // takes the place along). Only what they do themselves counts, not where the program puts a window to keep it on the screen.
+            Rectangle before = Rectangle.Empty;
+            ResizeBegin += (s, e) => before = Bounds;
             ResizeEnd   += (s, e) =>
             {
+                if (Bounds != before && WindowState == FormWindowState.Normal) UserSettings.SetPosition(PositionKey, new Point(Left, Top + _toolbarShift));
                 _window.WindowWidth  = Width;
                 _window.WindowHeight = Height - ToolbarHeightForMode(_mode);
                 AutoSave();
             };
             SizeChanged += (s, e) => { if (!_inModeTransition) LayoutButtons(); };
             SizeChanged += (s, e) => { if (WindowState == FormWindowState.Minimized) _scanner?.Stop(); };   // see OnSwitch
-            Shown       += (s, e) => { LayoutButtons(); ForceTopMost(); _gearBtn.BringToFront(); _predictor.OnSentenceStart(); UpdateScanning(); };
+            Shown       += (s, e) => { PlaceKeyboard(Size); LayoutButtons(); ForceTopMost(); _gearBtn.BringToFront(); _predictor.OnSentenceStart(); UpdateScanning(); };
             // Not while a dialog is open over it (ShowDialog disables its owner): putting the keyboard at the top of the
             // always-on-top windows then lifts it above that dialog, which opens or stays behind the keyboard.
             Activated   += (s, e) => { if (Enabled) ForceTopMost(); };
@@ -478,13 +503,13 @@ namespace OnScreenKeyboard
         private const int HTCAPTION        = 2;
 
         /// <summary>
-        /// Shows or hides the Windows title bar based on <see cref="WindowState.HideTitlebar"/>.
+        /// Shows or hides the Windows title bar based on <see cref="PersonalSettings.HideTitlebar"/> (the person's).
         /// When hidden, <see cref="ForwardMouseEvents"/> lets the user drag the window by
         /// clicking on the toolbar or empty key areas.
         /// </summary>
         private void ApplyTitlebarState()
         {
-            bool hide = _window.HideTitlebar;
+            bool hide = _personal.HideTitlebar;
             FormBorderStyle = hide ? FormBorderStyle.None : FormBorderStyle.Sizable;
             // Both MaximizeBox and MinimizeBox must be true for the minimize
             // button to appear in the title bar. We allow maximize here —
@@ -536,7 +561,7 @@ namespace OnScreenKeyboard
             // in that case the Click event is suppressed and the timer handles it.
             _gearBtn.Click      += (s, e) =>
             {
-                if (_meta.HoldToEdit) return;   // handled by _holdTimer instead
+                if (_personal.HoldToEdit) return;   // handled by _holdTimer instead
                 SetMode(_mode == Mode.Edit ? Mode.Normal : Mode.Edit);
             };
 
@@ -556,7 +581,7 @@ namespace OnScreenKeyboard
             {
                 _slowElapsed += 50;
                 _slowBtn?.Invalidate();
-                if (_slowElapsed >= _meta.SlowKeysMs)
+                if (_slowElapsed >= _personal.SlowKeysMs)
                 {
                     var cell = _slowCell;
                     CancelSlowKey();
@@ -571,7 +596,7 @@ namespace OnScreenKeyboard
             {
                 _dwellElapsed += 50;
                 _dwellBtn?.Invalidate();
-                if (_dwellElapsed >= _meta.DwellMs)
+                if (_dwellElapsed >= _personal.DwellMs)
                 {
                     var cell = _dwellCell;
                     CancelDwell();
@@ -590,7 +615,7 @@ namespace OnScreenKeyboard
                 if (e.Button != MouseButtons.Left) return;
                 gearArming  = true;
                 gearDownScr = _gearBtn.PointToScreen(e.Location);
-                if (_meta.HoldToEdit)
+                if (_personal.HoldToEdit)
                 {
                     // Visual feedback: darken button while the user holds it down.
                     _gearBtn.BackColor = Color.FromArgb(80, 80, 110);
@@ -1923,7 +1948,7 @@ namespace OnScreenKeyboard
             // ── Corner labels (shift top-right, AltGr top-left) ──────
             // Skipped when the layout hides them (an option for people who find so many signs overstimulating).
             // GetCornerFont caches the result — no allocation per paint call.
-            if (_meta.ShowCornerLabels)
+            if (_personal.CornerLabelsFor(_meta.ShowCornerLabels))
                 DrawCornerLabels(e.Graphics, btn.Size, sl, al, GetCornerFont(btn.Font), fc);
 
             // ── Slow-key / dwell progress (bottom-up fill) ───────────
@@ -1932,12 +1957,12 @@ namespace OnScreenKeyboard
             // The fill colour is the key's own font colour at ~35 % opacity so it
             // contrasts with any key background while leaving the label readable.
             float progressFill = 0f;
-            if (_meta.ShowTimingAnimation)
+            if (_personal.ShowTimingAnimation)
             {
-                if (ReferenceEquals(_slowBtn, btn) && _meta.SlowKeysMs > 0 && _slowElapsed > 0)
-                    progressFill = Math.Clamp((float)_slowElapsed / _meta.SlowKeysMs, 0f, 1f);
-                else if (ReferenceEquals(_dwellBtn, btn) && _meta.DwellMs > 0 && _dwellElapsed > 0)
-                    progressFill = Math.Clamp((float)_dwellElapsed / _meta.DwellMs, 0f, 1f);
+                if (ReferenceEquals(_slowBtn, btn) && _personal.SlowKeysMs > 0 && _slowElapsed > 0)
+                    progressFill = Math.Clamp((float)_slowElapsed / _personal.SlowKeysMs, 0f, 1f);
+                else if (ReferenceEquals(_dwellBtn, btn) && _personal.DwellMs > 0 && _dwellElapsed > 0)
+                    progressFill = Math.Clamp((float)_dwellElapsed / _personal.DwellMs, 0f, 1f);
             }
 
             if (progressFill > 0f)
@@ -2512,7 +2537,7 @@ namespace OnScreenKeyboard
             // when the reload below is skipped (e.g. only theme/window settings
             // changed via Apply). Cheap — just a bool — and independent of
             // whichever database ends up loaded.
-            WordDatabase.LearningEnabled = _meta.WordLearningEnabled;
+            WordDatabase.LearningEnabled = _personal.WordLearningEnabled;
 
             // Skip redundant reload: if the same file is already loaded (or loading),
             // starting a new Task would blank WP cells for no reason (finding #7).
@@ -2764,7 +2789,7 @@ namespace OnScreenKeyboard
 
             // The rule (Off → Latched → Off, or with sticky modifiers Off → Latched → Locked → Off) lives in ModifierLatch so it can be tested.
             // Caps is a lock only: one tap on, the next tap off (with sticky modifiers it used to need three taps to switch off).
-            var next = ModifierLatch.Toggle(StateOf(cell), _meta.StickyModifiers, lockOnly: cell.Props.Label == "Caps");
+            var next = ModifierLatch.Toggle(StateOf(cell), _personal.StickyModifiers, lockOnly: cell.Props.Label == "Caps");
             foreach (var c in _layout.Cells)
                 if (c.Props.Label == cell.Props.Label)
                     SetState(c, next);
@@ -2966,8 +2991,8 @@ namespace OnScreenKeyboard
         internal Scanner CurrentScanner => _scanner;
 
         // The timing aids that scanning replaces.
-        private bool SlowKeysActive => _meta.SlowKeysMs > 0 && !ScanningOn;
-        private bool DwellActive    => _meta.DwellMs    > 0 && !ScanningOn;
+        private bool SlowKeysActive => _personal.SlowKeysMs > 0 && !ScanningOn;
+        private bool DwellActive    => _personal.DwellMs    > 0 && !ScanningOn;
 
         /// <summary>Starts, restarts or stops scanning to match the settings, the mode and Esc. Call after any of those changed.</summary>
         internal void UpdateScanning()
@@ -3140,9 +3165,14 @@ namespace OnScreenKeyboard
             // layout so the single LayoutButtons() call inside ApplyModeIndicators sees
             // the correct Height and the correct toolbar visibility simultaneously.
             int heightDelta = ToolbarHeightForMode(newMode) - ToolbarHeightForMode(_mode);
+            var keyboard = new Rectangle(Left, Top + _toolbarShift, Width, Height - ToolbarHeightForMode(_mode));
             _mode = newMode;
             _inModeTransition = true;
-            try   { if (heightDelta != 0) Height += heightDelta; }
+            try
+            {
+                if (heightDelta != 0 && WindowState == FormWindowState.Normal) Bounds = WithToolbars(keyboard);
+                else if (heightDelta != 0) Height += heightDelta;
+            }
             finally { _inModeTransition = false; }
             ApplyModeIndicators();          // sets toolbar visibility + LayoutButtons()
             RefreshAllButtons(skipFontCalc: true);
@@ -3690,7 +3720,11 @@ namespace OnScreenKeyboard
         {
             // Save As, Load and Save as text are no callbacks: the dialog applies the edits and closes with a FileAction, which is carried out
             // below, AFTER the results were copied into _theme / _window / _meta. So Load loses no edit and needs no question (owner 2026-12-20).
-            using var dlg = new KeyboardEditorForm(_theme, _window, _meta, this, groups: _layout.Groups);
+            // The person's settings (todo P12) are shown in the dialog's copies of _meta and _window, and taken back out after Apply. Until the
+            // two windows of step 12.5, the corner labels and the transparency there are the keyboard's own values.
+            var shownMeta = _meta.Clone(); var shownWindow = _window.Clone();
+            _personal.CopyTo(shownMeta, shownWindow);
+            using var dlg = new KeyboardEditorForm(_theme, shownWindow, shownMeta, this, groups: _layout.Groups);
             if (dlg.ShowDialog(this) != DialogResult.OK)
             {
                 if (dlg.ResetRequested) ResetProgram();
@@ -3708,6 +3742,9 @@ namespace OnScreenKeyboard
             _theme .CopyFrom(dlg.ResultTheme);
             _window.CopyFrom(dlg.ResultWindow);
             _meta  .CopyFrom(dlg.ResultMeta);
+            // The person's settings go to user.xml, not into the keyboard: a change there never makes a copy of a ready-made keyboard.
+            UserSettings.SetPersonal(_personal.With(dlg.ResultMeta, dlg.ResultWindow));
+            RefreshPersonal();
             UpdateFilenameLabel();           // the title may have been changed (or the language of the screens)
             // The scan settings are the user's, not the layout's: saved apart. Scanning itself starts when Edit mode is left.
             if (!dlg.ResultScan.SameAs(UserSettings.Scan)) { UserSettings.SetScan(dlg.ResultScan); UpdateScanning(); }
@@ -3725,7 +3762,7 @@ namespace OnScreenKeyboard
             foreach (var b in _buttons.Values) b.Invalidate();   // e.g. the corner labels were switched on or off: nothing else changes, so nothing else would repaint
             ApplyTitlebarState();
             ForceTopMost();  // re-apply always-on-top setting immediately
-            BackColor = _theme.BackgroundColor; Opacity = _theme.Opacity;
+            BackColor = _theme.BackgroundColor; Opacity = _personal.OpacityFor(_theme.Opacity);
             ApplyToolbarTheme();
             LoadWordDatabase();   // re-load if WordDatabase selection changed
             RefreshAllButtons();
@@ -3801,6 +3838,7 @@ namespace OnScreenKeyboard
             {
                 _meta.LastFile = path;
                 SettingsManager.SaveSettings(_layout, _theme, _window, _meta, path);
+                UserSettings.CopyPosition(PositionKey, path);
                 _currentFilePath = path;
                 RememberIfElsewhere(path);
                 UpdateFilenameLabel();
@@ -3850,26 +3888,13 @@ namespace OnScreenKeyboard
         {
             // First the list: the person's own keyboards (their folder, then those opened from elsewhere), then the ready-made keyboards of the
             // program (in its folder, where nobody looks), with their titles; "Other file…" goes on to the ordinary file dialog.
-            var (mine, ready) = LayoutInfo.ForPicker(UserData.KeyboardsFolder, UserSettings.RecentKeyboards, UserData.ReadyMadeFolder, Lang.CurrentCode);
-            if (mine.Count + ready.Count > 0)
-            {
-                using var pick = new LayoutPickerDialog(mine, ready, _currentFilePath);
-                if (pick.ShowDialog(DialogOwner()) != DialogResult.OK) return false;
-                if (!pick.BrowseRequested && pick.ChosenPath != null)
-                {
-                    ApplyLoadedSettings(pick.ChosenPath);
-                    return true;
-                }
-            }
-
-            // "Other file…": the folder of the open keyboard when it is a file of the person's own, else the folder for their own keyboards.
+            // That one starts in the folder of the open keyboard when it is a file of the person's own, else in the folder for their own keyboards.
             bool ownFile = _currentFilePath != null && UserData.MayWriteLayout(_currentFilePath) && !IsSettingsFile(_currentFilePath);
-            using var dlg = new OpenFileDialog
-            { Title="Load",Filter="Keyboard layouts (*.kbl)|*.kbl|All files (*.*)|*.*",
-              InitialDirectory = ownFile ? Path.GetDirectoryName(_currentFilePath) : UserData.EnsureKeyboardsFolder(),
-              FileName = ownFile ? Path.GetFileName(_currentFilePath) : "" };
-            if (dlg.ShowDialog(DialogOwner()) != DialogResult.OK) return false;      // cancelled: nothing was loaded
-            ApplyLoadedSettings(dlg.FileName);
+            string chosen = LayoutPickerDialog.Pick(DialogOwner(), _currentFilePath,
+                ownFile ? Path.GetDirectoryName(_currentFilePath) : UserData.EnsureKeyboardsFolder(),
+                ownFile ? Path.GetFileName(_currentFilePath) : "");
+            if (chosen == null) return false;      // cancelled: nothing was loaded
+            ApplyLoadedSettings(chosen);
             return true;
         }
 
@@ -3971,6 +3996,9 @@ namespace OnScreenKeyboard
                     string last = peekMeta.LastFile ?? "";
                     if (!string.IsNullOrEmpty(last) && !SamePath(last, settingsPath) && File.Exists(last))
                         pathToLoad = last;
+                    // Once (todo P12): an earlier version kept the person's settings in the keyboard. settings.xml holds them as the person last
+                    // had them (also for a ready-made keyboard, whose own file was never written): they become the person's settings.
+                    if (UserSettings.TakeOverPersonal(peekMeta, peekWindow)) RefreshPersonal();
                 }
                 catch { }
                 // A keyboard that is only in settings.xml (from an earlier version): moved to the person's folder once (todo 11.7).
@@ -3987,7 +4015,7 @@ namespace OnScreenKeyboard
                 // file is never written).
                 if (IsProtected(pathToLoad) && peekWindow.WindowWidth > 0 && peekWindow.WindowHeight > 0) _window.CopyFrom(peekWindow);
                 UpdateFilenameLabel();
-                BackColor = _theme.BackgroundColor; Opacity = _theme.Opacity;
+                BackColor = _theme.BackgroundColor; Opacity = _personal.OpacityFor(_theme.Opacity);
                 ApplyTitlebarState();
                 ApplyToolbarTheme();
                 LoadWordDatabase();
@@ -4067,7 +4095,7 @@ namespace OnScreenKeyboard
             _lockedMods.Clear();
             // Re-apply visual state derived from settings
             BackColor = _theme.BackgroundColor;
-            Opacity   = _theme.Opacity;
+            Opacity   = _personal.OpacityFor(_theme.Opacity);
             ApplyTitlebarState();
             ForceTopMost();
             RebuildAllButtons();
@@ -4338,6 +4366,7 @@ namespace OnScreenKeyboard
                 _meta.Origin = UserData.IsReadyMade(original) ? Path.GetFileName(original) : "";
                 _meta.LastFile = copy;
                 SettingsManager.SaveSettings(_layout, _theme, _window, _meta, copy);
+                UserSettings.CopyPosition(original, copy);
                 _currentFilePath = copy;
                 _readyMadePrint = null;
                 UpdateFilenameLabel();
@@ -4354,17 +4383,8 @@ namespace OnScreenKeyboard
         /// Resolves a (possibly relative) path from a layout: key.
         /// Tries: (1) absolute as-is, (2) relative to current layout dir, (3) relative to app dir.
         /// </summary>
-        private string ResolveLayoutPath(string path)
-        {
-            if (string.IsNullOrEmpty(path)) return null;
-            if (Path.IsPathRooted(path)) return path;
-            if (_currentFilePath != null)
-            {
-                string candidate = Path.Combine(Path.GetDirectoryName(_currentFilePath), path);
-                if (File.Exists(candidate)) return candidate;
-            }
-            return Path.Combine(UserData.ReadyMadeFolder, path);     // the program's folder (a test run may name another)
-        }
+        private string ResolveLayoutPath(string path) =>
+            UserData.ResolveLayoutLink(path, _currentFilePath != null ? Path.GetDirectoryName(_currentFilePath) : null);
 
         /// <summary>
         /// Briefly flashes a key button red (or white if the key is already red-ish)
@@ -4381,6 +4401,39 @@ namespace OnScreenKeyboard
             t.Tick += (s, e) => { t.Stop(); t.Dispose(); btn.BackColor = original; };
             t.Start();
         }
+
+        /// <summary>
+        /// Gives the window this size and puts it where the open keyboard belongs: the place the person gave it, else the bottom of the screen
+        /// the window is on now; always fully on the screen. See <see cref="WindowPlacement"/>.
+        /// </summary>
+        private void PlaceKeyboard(Size size)
+        {
+            if (WindowState != FormWindowState.Normal) { Size = size; return; }      // minimized: its bounds are not on any screen
+            Bounds = WithToolbars(WindowPlacement.Place(size, UserSettings.PositionOf(PositionKey), Screen.AllScreens.Select(s => s.WorkingArea),
+                                                        Screen.FromRectangle(Bounds).WorkingArea, WindowPlacement.InvisibleBorder(this)));
+        }
+
+        // How far the window was moved up in Edit mode to make room for the toolbars (0 when they fitted): undone on leaving Edit mode, and not
+        // part of the place that is remembered.
+        private int _toolbarShift;
+
+        /// <summary>
+        /// The window for a keyboard with these bounds in the current mode: in Edit mode higher by the toolbars, and moved up when it would
+        /// hang off the bottom of the screen (a keyboard just above the taskbar: its keys then stay where they are and the toolbars come above them).
+        /// </summary>
+        private Rectangle WithToolbars(Rectangle keyboard)
+        {
+            _toolbarShift = 0;
+            int th = ToolbarHeightForMode(_mode);
+            if (th == 0) return keyboard;
+            var window = new Rectangle(keyboard.X, keyboard.Y, keyboard.Width, keyboard.Height + th);
+            var fitted = WindowPlacement.Fit(window, WindowPlacement.Room(Screen.FromRectangle(keyboard).WorkingArea, WindowPlacement.InvisibleBorder(this)));
+            _toolbarShift = window.Y - fitted.Y;
+            return fitted;
+        }
+
+        /// <summary>The file the place of the open keyboard is remembered under; the settings file for a keyboard without a file of its own.</summary>
+        private string PositionKey => _currentFilePath ?? SettingsManager.DefaultPath;
 
         /// <summary>
         /// Loads a layout file and applies it to the keyboard.
@@ -4409,7 +4462,7 @@ namespace OnScreenKeyboard
             RefreshToolbarEditState();
             RefreshUndoRedoState();
             UpdateFilenameLabel();
-            BackColor = _theme.BackgroundColor; Opacity = _theme.Opacity;
+            BackColor = _theme.BackgroundColor; Opacity = _personal.OpacityFor(_theme.Opacity);
             ApplyTitlebarState();
             LoadWordDatabase();
             RebuildAllButtons();
@@ -4417,7 +4470,7 @@ namespace OnScreenKeyboard
             // its capital); a layout key (a layer: numbers, signs) goes on with the sentence the person is in: only the Shift is put back.
             if (fromLayoutKey) { if (_predictor.ShiftShouldBeLatched) LatchShiftForSentence(); }
             else _predictor.OnSentenceStart();
-            Size = new Size(_window.WindowWidth, _window.WindowHeight);
+            PlaceKeyboard(new Size(_window.WindowWidth, _window.WindowHeight));
             RememberReadyMade();
             AutoSave();
             WarnIfFontsMissing(_theme, _layout, fromLayoutKey);

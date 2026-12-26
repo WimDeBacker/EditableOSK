@@ -906,18 +906,8 @@ namespace OnScreenKeyboard
             _err.SetError(box, bad ? Lang.T("err: layout file not found") : "");
         }
 
-        /// <summary>Resolves a layout path the way <c>KeyboardForm.ResolveLayoutPath</c> does at run time.</summary>
-        private string ResolveLayoutPath(string path)
-        {
-            if (string.IsNullOrEmpty(path)) return null;
-            if (Path.IsPathRooted(path)) return path;
-            if (_layoutDir != null)
-            {
-                string candidate = Path.Combine(_layoutDir, path);
-                if (File.Exists(candidate)) return candidate;
-            }
-            return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, path);
-        }
+        /// <summary>The file a layout path leads to, as the keyboard finds it when the key is pressed.</summary>
+        private string ResolveLayoutPath(string path) => UserData.ResolveLayoutLink(path, _layoutDir);
 
         private void OnPickerClick(int layer)
         {
@@ -925,19 +915,15 @@ namespace OnScreenKeyboard
             else if (ModeOf(layer) == SendMode.Layout) BrowseLayout(layer);
         }
 
+        /// <summary>
+        /// The keyboard a layout key opens is chosen in the same window as Open a keyboard: the person's own and the ready-made ones (owner
+        /// 2026-12-26: a file dialog showed only the person's folder). The keyboard the key leads to now is selected.
+        /// </summary>
         private void BrowseLayout(int layer)
         {
-            string initDir = _layoutDir ?? AppDomain.CurrentDomain.BaseDirectory;
-            using var dlg = new OpenFileDialog
-            {
-                Title = Lang.T("Layout file"), Filter = "Keyboard layouts (*.kbl)|*.kbl|All files (*.*)|*.*", InitialDirectory = initDir,
-            };
-            if (dlg.ShowDialog(this) != DialogResult.OK) return;        // owned by this dialog: a file dialog without an owner opens behind the keyboard
-            string selected = dlg.FileName;
-            // Prefer a relative path when the file is inside the layout directory: the layout stays portable.
-            if (_layoutDir != null && selected.StartsWith(_layoutDir, StringComparison.OrdinalIgnoreCase))
-                selected = selected.Substring(_layoutDir.Length).TrimStart('\\', '/');
-            _values[layer].Text = selected;
+            // Owned by this dialog: a window without an owner opens behind the keyboard.
+            string chosen = LayoutPickerDialog.Pick(this, ResolveLayoutPath(_values[layer].Text.Trim()), UserData.EnsureKeyboardsFolder());
+            if (chosen != null) _values[layer].Text = UserData.LayoutLinkTo(chosen, _layoutDir);
         }
 
         /// <summary>Best mode for a stored send string of the Normal layer.</summary>

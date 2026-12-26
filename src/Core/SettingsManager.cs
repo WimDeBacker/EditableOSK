@@ -126,6 +126,9 @@ namespace OnScreenKeyboard
     /// </summary>
     public class WindowState
     {
+        /// <summary>The smallest window the keyboard can be given; a smaller size in a file is ignored.</summary>
+        internal const int MinWidth = 400, MinHeight = 150;
+
         /// <summary>Width of the keyboard window in pixels (default 1050).</summary>
         public int  WindowWidth  { get; set; } = 1050;
 
@@ -570,20 +573,14 @@ namespace OnScreenKeyboard
             w.WriteAttributeString("GearCol",         m.GearCol.ToString());
             w.WriteAttributeString("WindowWidth",     ws.WindowWidth.ToString());
             w.WriteAttributeString("WindowHeight",    ws.WindowHeight.ToString());
-            // Boolean flags are stored as "1"/"0" rather than "true"/"false" for brevity.
-            w.WriteAttributeString("HideTitlebar",    ws.HideTitlebar   ? "1" : "0");
-            w.WriteAttributeString("StickyModifiers", m.StickyModifiers ? "1" : "0");
-            w.WriteAttributeString("HoldToEdit",      m.HoldToEdit      ? "1" : "0");
-            w.WriteAttributeString("AlwaysOnTop",     ws.AlwaysOnTop    ? "1" : "0");
-            w.WriteAttributeString("SlowKeysMs",          m.SlowKeysMs.ToString());
-            w.WriteAttributeString("DwellMs",             m.DwellMs.ToString());
-            w.WriteAttributeString("ShowTimingAnimation", m.ShowTimingAnimation ? "1" : "0");
+            // Not written any more (todo P12): hide the title bar, sticky modifiers, hold to edit, always on top, slow keys, dwell click, the
+            // timing animation and remember typed words are the person's (PersonalSettings, user.xml). They are still read (ReadLayout), once,
+            // as the person's starting values when an earlier version kept them here.
             // Written only when switched off: a file without the attribute (every file from before this option) keeps the labels.
             if (!m.ShowCornerLabels) w.WriteAttributeString("ShowCornerLabels", "0");
             w.WriteAttributeString("LastFile",        m.LastFile ?? "");
             if (!string.IsNullOrEmpty(m.WordDatabase))
                 w.WriteAttributeString("WordDatabase", m.WordDatabase);
-            w.WriteAttributeString("WordLearningEnabled", m.WordLearningEnabled ? "1" : "0");
             WriteGrid(w, layout);
             w.WriteEndElement();
         }
@@ -770,10 +767,11 @@ namespace OnScreenKeyboard
             ReadInfoInto(doc, meta);
 
             // Sanity-clamp window size to reasonable display boundaries
-            // (600–7680 wide, 180–4320 tall) to prevent windows that are
-            // too small to use or larger than any realistic monitor.
-            if (int.TryParse(Attr(lNode,"WindowWidth","1050"),  out int ww) && ww>=600 && ww<=7680) window.WindowWidth=ww;
-            if (int.TryParse(Attr(lNode,"WindowHeight","290"),  out int wh) && wh>=180 && wh<=4320) window.WindowHeight=wh;
+            // (from the smallest window the keyboard can be given to 7680 x 4320) to prevent windows
+            // that are too small to use or larger than any realistic monitor. A value outside that is
+            // ignored: the window then keeps the size of the keyboard before it.
+            if (int.TryParse(Attr(lNode,"WindowWidth","1050"),  out int ww) && ww>=WindowState.MinWidth  && ww<=7680) window.WindowWidth=ww;
+            if (int.TryParse(Attr(lNode,"WindowHeight","290"),  out int wh) && wh>=WindowState.MinHeight && wh<=4320) window.WindowHeight=wh;
             window.HideTitlebar = Attr(lNode,"HideTitlebar","0") == "1";
             window.AlwaysOnTop  = Attr(lNode,"AlwaysOnTop","1") == "1";
 

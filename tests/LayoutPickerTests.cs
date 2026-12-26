@@ -99,7 +99,7 @@ namespace OnScreenKeyboard
             Section("Open a keyboard — My keyboards and Ready-made keyboards, Back to the original (todo 11.6)");
 
             string work = Path.Combine(Path.GetTempPath(), "osk_lp2_" + Guid.NewGuid().ToString("N"));
-            string savedData = UserData.DirectoryOverride;
+            string savedData = UserData.DirectoryOverride, savedReady = UserData.ReadyMadeFolderOverride;
             try
             {
                 string app = Path.Combine(work, "app"), mine = Path.Combine(work, "mine"), usb = Path.Combine(work, "usb");
@@ -161,6 +161,27 @@ namespace OnScreenKeyboard
 
                 // ── The recent list in user.xml ──
                 UserData.DirectoryOverride = Path.Combine(work, "data"); UserSettings.Reset();
+
+                // ── A layout key: what it stores for the chosen keyboard always leads back to that keyboard ──
+                UserData.ReadyMadeFolderOverride = app;
+                string myDir = UserData.EnsureKeyboardsFolder();
+                string mineScan = Make(myDir, "Scanning.kbl", "Scanning", origin: "Scanning.kbl"), mineKlas = Make(myDir, "klas.kbl", "Class 3B");
+                string dev = Make(Directory.CreateDirectory(myDir + "-Dev").FullName, "x.kbl", "X");
+                string appAz = Path.Combine(app, "azerty.kbl"), appScan = Path.Combine(app, "Scanning.kbl");
+                void Link(string file, string dir, string expected, string what)
+                {
+                    string link = UserData.LayoutLinkTo(file, dir);
+                    Assert(link == expected && UserData.ResolveLayoutLink(link, dir) == file, $"layout key, {what}: {link}");
+                }
+                Link(appAz, myDir, "azerty.kbl", "a ready-made keyboard from a keyboard of your own: its name");
+                Link(appAz, app, "azerty.kbl", "a ready-made keyboard from a ready-made one: its name");
+                Link(appAz, null, "azerty.kbl", "a ready-made keyboard from a keyboard without a file: its name");
+                Link(appScan, myDir, appScan, "the original of a keyboard you have a copy of: its full path, not your copy");
+                Link(appScan, app, appScan, "…also from a ready-made keyboard, which moves to your folder with this change");
+                Link(mineScan, myDir, "Scanning.kbl", "your changed copy from a keyboard next to it: its name");
+                Link(mineKlas, app, mineKlas, "a keyboard of your own from a ready-made one: its full path");
+                Link(home, myDir, home, "a keyboard from elsewhere: its full path");
+                Link(dev, myDir, dev, "a folder whose name only begins the same: its full path");
                 Assert(UserSettings.RecentKeyboards.Count == 0, "no keyboards from elsewhere at first");
                 for (int i = 0; i < UserSettings.RecentMax + 3; i++) UserSettings.AddRecentKeyboard(Path.Combine(usb, $"k{i}.kbl"));
                 UserSettings.AddRecentKeyboard(Path.Combine(usb, "k5.kbl"));
@@ -171,7 +192,7 @@ namespace OnScreenKeyboard
             }
             finally
             {
-                UserData.DirectoryOverride = savedData; UserSettings.Reset();
+                UserData.DirectoryOverride = savedData; UserData.ReadyMadeFolderOverride = savedReady; UserSettings.Reset();
                 try { Directory.Delete(work, true); } catch { }
             }
         }

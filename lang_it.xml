@@ -307,6 +307,7 @@
   <String key="scan: sound both"                 value="Entrambi" />
   <String key="scan: hint"                       value="Esc mette in pausa la scansione. Premere il tasto di selezione per ripartire." />
   <String key="scan: key taken"                  value="Quel tasto è l’altro interruttore. Scegliere un altro tasto." />
+  <String key="scan: no modifier"                value="Maiusc, Ctrl e Alt non possono fare da interruttore. Scegliere un altro tasto." />
   <String key="Space"                            value="Spazio" />
   <String key="wp: nothing to export"            value="L’esportazione sarà disponibile dopo che sono state apprese delle parole." />
   <String key="wp: no candidates"                value="Ancora nessun candidato." />
@@ -469,8 +470,6 @@
   <String key="wiz: more capital"                value="maiuscola così com’è" />
   <String key="wiz: paste hint 2"                value="Tasti speciali: [Enter] [Backspace] [Tab] [Space] [Up] [Down] [Left] [Right]" />
   <String key="wiz: paste hint 3"                value="&quot;frase tra virgolette&quot; è un solo tasto; _ è un tasto vuoto." />
-  <String key="wiz: Select layout"               value="Selezionare un file di layout esistente" />
-  <String key="wiz: Select theme file"           value="Selezionare il file di layout da cui copiare il tema" />
   <String key="wiz: copy info"                   value="I tasti verranno copiati da: {0}" />
   <String key="wiz: preview description"        value="{0} righe, {1} colonne; l’ultima colonna della prima riga contiene il tasto a forma di ingranaggio." />
   <String key="wiz: p2 sub blank"                value="Scegliere quante righe e colonne ha la tastiera. L’ultima colonna viene aggiunta per il pulsante delle impostazioni." />

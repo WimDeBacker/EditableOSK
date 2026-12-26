@@ -1,4 +1,4 @@
-﻿// ═══════════════════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════════════════
 //  OnScreenKeyboardTests.cs  —  Self-contained test runner
 //
 //  HOW TO RUN:
@@ -86,6 +86,8 @@ namespace OnScreenKeyboard
             Step(T_LearnedWords);
             Step(T_KeyboardsFolder);
             Step(T_ReadyMadeCopy);
+            Step(T_PersonalSettings);
+            Step(T_WindowPlacement);
             Step(T_LayoutLaunch);
             Step(T_UserData);
             Step(T_ProgramReset);
@@ -568,11 +570,12 @@ namespace OnScreenKeyboard
                 Assert(lgMeta.Language    == "nl",      "Global Language");
                 Assert(lgWindow.WindowWidth  == 800,    "Global WindowWidth");
                 Assert(lgWindow.WindowHeight == 250,    "Global WindowHeight");
-                Assert(lgWindow.HideTitlebar  == true,  "HideTitlebar round-trip");
-                Assert(lgMeta.StickyModifiers == false, "StickyModifiers round-trip");
-                Assert(lgWindow.AlwaysOnTop   == false, "AlwaysOnTop round-trip");
-                Assert(lgMeta.SlowKeysMs      == 350,             "SlowKeysMs round-trip");
-                Assert(lgMeta.DwellMs         == 0,               "DwellMs round-trip (zero)");
+                // The person's settings are not written into a keyboard any more (todo P12): read back, they are the defaults.
+                Assert(!lgWindow.HideTitlebar && lgWindow.AlwaysOnTop && lgMeta.StickyModifiers && lgMeta.SlowKeysMs == 0 && lgMeta.DwellMs == 0,
+                    "the person's settings (title bar, always on top, sticky modifiers, slow keys) are not in the keyboard file");
+                string xmlText = File.ReadAllText(tmp);
+                foreach (string attr in new[] { "HideTitlebar=", "AlwaysOnTop=", "StickyModifiers=", "HoldToEdit=", "SlowKeysMs=", "DwellMs=", "ShowTimingAnimation=", "WordLearningEnabled=" })
+                    Assert(!xmlText.Contains(attr), $"the keyboard file has no {attr.TrimEnd('=')}");
                 Assert(lgMeta.WordDatabase    == "worddb_NL.wfq", "WordDatabase round-trip");
                 Assert(Math.Abs(lgTheme.Opacity - 0.85) < 0.001, "Opacity round-trip");
                 Assert(lgTheme.BackgroundColor == Color.FromArgb(10,20,30), "BackgroundColor round-trip");
@@ -862,28 +865,13 @@ namespace OnScreenKeyboard
                 Assert(cc?.BorderThickness == 2,      "Key C: BorderThickness 2 preserved");
                 Assert(cc?.FontName == "Verdana",     "Key C: FontName override preserved");
 
-                // StickyModifiers and AlwaysOnTop round-trip
-                var metaOn  = new LayoutMeta  { StickyModifiers = true  };
-                var windowOn = new WindowState { AlwaysOnTop = true  };
-                var metaOff  = new LayoutMeta  { StickyModifiers = false };
-                var windowOff = new WindowState { AlwaysOnTop = false };
+                // A file of an earlier version still carries the person's settings: they are still read (for the one-time take-over, todo P12).
                 string tmp2 = Path.Combine(Path.GetTempPath(), $"osk_sa_{Guid.NewGuid()}.kbl");
-                var gl2 = new GridLayout(1, 1); gl2.Cells.Add(new GridCell(0, 0, new KeyProps("", "")));
-                SettingsManager.SaveSettings(gl2, new VisualTheme(), windowOn, metaOn, tmp2);
-                var lgOnMeta = new LayoutMeta(); var lgOnWindow = new WindowState();
-                SettingsManager.LoadSettings(new VisualTheme(), lgOnWindow, lgOnMeta, tmp2);
-                Assert(lgOnMeta.StickyModifiers == true,   "StickyModifiers=true round-trip");
-                Assert(lgOnWindow.AlwaysOnTop   == true,   "AlwaysOnTop=true round-trip");
-                File.Delete(tmp2);
-
-                string tmp3 = Path.Combine(Path.GetTempPath(), $"osk_sa2_{Guid.NewGuid()}.kbl");
-                var gl3 = new GridLayout(1, 1); gl3.Cells.Add(new GridCell(0, 0, new KeyProps("", "")));
-                SettingsManager.SaveSettings(gl3, new VisualTheme(), windowOff, metaOff, tmp3);
+                File.WriteAllText(tmp2, @"<?xml version=""1.0"" encoding=""utf-8""?><OnScreenKeyboard><Theme /><Layout GridRows=""1"" GridCols=""1"" StickyModifiers=""0"" AlwaysOnTop=""0"" /></OnScreenKeyboard>");
                 var lgOffMeta = new LayoutMeta(); var lgOffWindow = new WindowState();
-                SettingsManager.LoadSettings(new VisualTheme(), lgOffWindow, lgOffMeta, tmp3);
-                Assert(lgOffMeta.StickyModifiers == false,  "StickyModifiers=false round-trip");
-                Assert(lgOffWindow.AlwaysOnTop   == false,  "AlwaysOnTop=false round-trip");
-                File.Delete(tmp3);
+                SettingsManager.LoadSettings(new VisualTheme(), lgOffWindow, lgOffMeta, tmp2);
+                Assert(lgOffMeta.StickyModifiers == false && lgOffWindow.AlwaysOnTop == false, "an earlier file's StickyModifiers=0 and AlwaysOnTop=0 are still read");
+                File.Delete(tmp2);
             }
             finally { if (File.Exists(tmp)) File.Delete(tmp); }
         }
@@ -4683,20 +4671,16 @@ namespace OnScreenKeyboard
                 var layout = new GridLayout(1, 1);
                 layout.Cells.Add(new GridCell(0, 0, new KeyProps("a", "a"), 1, 1));
 
-                // ── Round-trip both non-zero values ───────────────────────────
+                // ── The person's (todo P12): not written into a keyboard file, still read from one of an earlier version ──
                 var meta1 = new LayoutMeta { SlowKeysMs = 750, DwellMs = 0 };
                 SettingsManager.SaveSettings(layout, new VisualTheme(), new WindowState(), meta1, tmp);
                 var loaded1 = new LayoutMeta();
                 SettingsManager.LoadSettings(new VisualTheme(), new WindowState(), loaded1, tmp);
-                Assert(loaded1.SlowKeysMs == 750, "SlowKeysMs non-zero round-trip");
-                Assert(loaded1.DwellMs    == 0,   "DwellMs zero preserved in round-trip");
-
-                var meta2 = new LayoutMeta { SlowKeysMs = 0, DwellMs = 1500 };
-                SettingsManager.SaveSettings(layout, new VisualTheme(), new WindowState(), meta2, tmp);
+                Assert(loaded1.SlowKeysMs == 0 && loaded1.DwellMs == 0, "slow keys and dwell click are not written into the keyboard file");
+                File.WriteAllText(tmp, @"<?xml version=""1.0"" encoding=""utf-8""?><OnScreenKeyboard><Theme /><Layout GridRows=""1"" GridCols=""1"" SlowKeysMs=""0"" DwellMs=""1500"" /></OnScreenKeyboard>");
                 var loaded2 = new LayoutMeta();
                 SettingsManager.LoadSettings(new VisualTheme(), new WindowState(), loaded2, tmp);
-                Assert(loaded2.SlowKeysMs == 0,    "SlowKeysMs zero preserved in round-trip");
-                Assert(loaded2.DwellMs    == 1500, "DwellMs non-zero round-trip");
+                Assert(loaded2.SlowKeysMs == 0 && loaded2.DwellMs == 1500, "…but read from a file of an earlier version (for the one-time take-over)");
 
                 // ── Load-time clamp: values > 5000 are capped; SlowKeys wins mutual exclusivity ──
                 // Inject an XML file with both timing features set by hand (not possible via UI).

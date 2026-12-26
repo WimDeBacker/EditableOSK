@@ -256,11 +256,7 @@ namespace OnScreenKeyboard
             AddWideRow(t, MakeGroup(() => Lang.T("wiz: Starting point"), stack));
 
             _txtCopyFile = new TouchTextBox();
-            _copyRowInput = BrowseRow(_txtCopyFile, out _btnBrowseCopy, () =>
-            {
-                using var dlg = new OpenFileDialog { Title = Lang.T("wiz: Select layout"), Filter = "Keyboard layouts (*.kbl)|*.kbl|All files (*.*)|*.*" };
-                if (dlg.ShowDialog(this) == DialogResult.OK) _txtCopyFile.Text = dlg.FileName;
-            }, () => Lang.T("tip: Browse layout"));
+            _copyRowInput = BrowseRow(_txtCopyFile, out _btnBrowseCopy, () => PickKeyboard(_txtCopyFile), () => Lang.T("tip: Browse layout"));
             _lblCopyRow = AddRow(t, () => Lang.T("wiz: Layout file"), _copyRowInput);
             _lblCopyErr = ErrorLine();
             AddWideRow(t, _lblCopyErr);
@@ -277,6 +273,13 @@ namespace OnScreenKeyboard
             _rbBlank.CheckedChanged += (s, e) => ApplyStartMode();
             _rbPaste.CheckedChanged += (s, e) => ApplyStartMode();
             _rbCopy.CheckedChanged  += (s, e) => ApplyStartMode();
+        }
+
+        /// <summary>Chooses the keyboard to copy (its keys, or its style) in the same window as Open a keyboard: your own and the ready-made ones.</summary>
+        private void PickKeyboard(TouchTextBox box)
+        {
+            string chosen = LayoutPickerDialog.Pick(this, box.Text.Trim(), UserData.EnsureKeyboardsFolder());
+            if (chosen != null) box.Text = chosen;
         }
 
         private void ApplyStartMode()
@@ -403,11 +406,7 @@ namespace OnScreenKeyboard
             AddWideRow(t, tiles);
 
             _txtThemeFile = new TouchTextBox();
-            _themeFileInput = BrowseRow(_txtThemeFile, out _btnBrowseTheme, () =>
-            {
-                using var dlg = new OpenFileDialog { Title = Lang.T("wiz: Select theme file"), Filter = "Keyboard layouts (*.kbl)|*.kbl|All files (*.*)|*.*" };
-                if (dlg.ShowDialog(this) == DialogResult.OK) _txtThemeFile.Text = dlg.FileName;
-            }, () => Lang.T("tip: Browse layout"));
+            _themeFileInput = BrowseRow(_txtThemeFile, out _btnBrowseTheme, () => PickKeyboard(_txtThemeFile), () => Lang.T("tip: Browse layout"));
             _lblThemeFile = AddRow(t, () => Lang.T("wiz: Theme file"), _themeFileInput);
             _lblThemeErr = ErrorLine();
             AddWideRow(t, _lblThemeErr);

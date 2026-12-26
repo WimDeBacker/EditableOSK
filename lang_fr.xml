@@ -307,6 +307,7 @@
   <String key="scan: sound both"                 value="Les deux" />
   <String key="scan: hint"                       value="Échap met le balayage en pause. Appuyez sur la touche de sélection pour reprendre." />
   <String key="scan: key taken"                  value="Cette touche est l’autre contacteur. Choisissez une autre touche." />
+  <String key="scan: no modifier"                value="Maj, Ctrl et Alt ne peuvent pas servir de contacteur. Choisissez une autre touche." />
   <String key="Space"                            value="Espace" />
   <String key="wp: nothing to export"            value="L’exportation sera disponible dès que des mots auront été appris." />
   <String key="wp: no candidates"                value="Aucun candidat pour l’instant." />
@@ -469,8 +470,6 @@
   <String key="wiz: more capital"                value="majuscule telle quelle" />
   <String key="wiz: paste hint 2"                value="Touches spéciales : [Enter] [Backspace] [Tab] [Space] [Up] [Down] [Left] [Right]" />
   <String key="wiz: paste hint 3"                value="&quot;phrase entre guillemets&quot; est une seule touche ; _ est une touche vide." />
-  <String key="wiz: Select layout"               value="Sélectionner un fichier de disposition existant" />
-  <String key="wiz: Select theme file"           value="Sélectionner le fichier de disposition dont copier le thème" />
   <String key="wiz: copy info"                   value="Les touches seront copiées depuis : {0}" />
   <String key="wiz: preview description"        value="{0} lignes, {1} colonnes ; la dernière colonne de la première ligne contient la touche roue dentée." />
   <String key="wiz: p2 sub blank"                value="Choisissez le nombre de lignes et de colonnes du clavier. La dernière colonne est ajoutée pour le bouton des réglages." />

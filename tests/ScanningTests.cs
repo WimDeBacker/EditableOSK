@@ -479,71 +479,32 @@ namespace OnScreenKeyboard
                 }
             }
 
-            Section("Scanning — Shift, Ctrl and Alt as switches");
+            Section("Scanning — Shift, Ctrl and Alt are never a switch (owner 2026-12-26)");
             {
-                // The window reports a modifier without a side (what choosing stores), the hook the left or right key.
-                foreach (var (chosen, left, right) in new[] { (Keys.ShiftKey, 0xA0, 0xA1), (Keys.ControlKey, 0xA2, 0xA3), (Keys.Menu, 0xA4, 0xA5) })
+                foreach (var key in new[] { Keys.ShiftKey, Keys.ControlKey, Keys.Menu })
+                    for (int which = 1; which <= 3; which++)
+                        using (var d = new ScanSettingsDialog(new ScanSettings { TwoSwitch = true, BackSwitch = true }))
+                        {
+                            var before = d.Result;
+                            d.BeginCapture(which);
+                            Assert(d.TryCapture(key) && d.Result.SameAs(before), $"{key} is refused as switch {which}");
+                            Assert(UiGuard.All(d).OfType<Label>().Any(l => l.Text == Lang.T("scan: no modifier")), "…the window says why");
+                            Assert(d.TryCapture(Keys.F6) && !d.Result.SameAs(before), "…and goes on waiting: the next key is taken");
+                        }
+
+                // A switch chosen in an earlier version, or written by hand in user.xml: the default key again.
+                foreach (int vk in new[] { 0x10, 0x11, 0x12, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5 })
                 {
-                    ScanSettings picked;
-                    using (var d = new ScanSettingsDialog(new ScanSettings()))
-                    {
-                        d.BeginCapture(1);
-                        d.TryCapture(chosen);
-                        picked = d.Result;
-                    }
-                    int press = 0;
-                    var inp = new ScanInput(() => picked, () => press++, () => { }, () => { });
-                    foreach (int vk in new[] { left, right })
-                    {
-                        press = 0;
-                        Assert(inp.Handle(vk, true, false) && inp.Handle(vk, true, false) && press == 1 && inp.Handle(vk, false, false) && !inp.Handle(vk, false, false),
-                            $"{chosen} chosen as the switch: key 0x{vk:X} acts once, its repeat and key-up are taken");
-                    }
-                    press = 0;
-                    Assert(inp.Handle(left, true, false) && inp.Handle(right, true, false) && press == 1 && inp.Handle(left, false, false) && inp.Handle(right, false, false),
-                        $"…both {chosen} keys held together are one press");
-                    picked.SelectOnRelease = true; press = 0;
-                    Assert(inp.Handle(left, true, false) && inp.Handle(right, true, false) && inp.Handle(left, false, false) && press == 0
-                        && inp.Handle(right, false, false) && press == 1, "…on release: one press, when the last of the two is let go");
-                    Assert(!inp.Handle(left, true, true) && !inp.Handle(0x41, true, false), "…a key this program sends and other keys pass");
+                    var s = new ScanSettings { SelectKey = vk, StepKey = vk, BackKey = vk };
+                    s.Clamp();
+                    Assert(s.SelectKey == ScanSettings.VkF8 && s.StepKey == ScanSettings.VkF9 && s.BackKey == ScanSettings.VkF10, $"0x{vk:X} in the file: F8, F9 and F10 again");
                 }
 
-                var two = new ScanSettings { TwoSwitch = true, BackSwitch = true, SelectKey = 0xA2, StepKey = 0xA3, BackKey = 0x10 };   // written by hand in user.xml
-                two.Clamp();
-                Assert(two.SelectKey == 0xA2 && two.StepKey == 0xA3 && two.BackKey == 0x10, "left Ctrl and right Ctrl written by hand stay two switches");
-                int sel = 0, stp = 0, bck = 0;
-                var inp2 = new ScanInput(() => two, () => sel++, () => stp++, () => { }, null, () => bck++);
-                Assert(inp2.Handle(0xA2, true, false) && inp2.Handle(0xA2, false, false) && sel == 1 && stp == 0, "…the left code is the left key only");
-                Assert(inp2.Handle(0xA3, true, false) && inp2.Handle(0xA3, false, false) && sel == 1 && stp == 1, "…the right code the right key only");
-                Assert(inp2.Handle(0xA1, true, false) && inp2.Handle(0xA1, false, false) && bck == 1, "…and Shift as the back switch");
-                var clash = new ScanSettings { SelectKey = 0xA2, StepKey = 0x11 };
-                clash.Clamp();
-                Assert(clash.StepKey != 0x11, "Ctrl and left Ctrl are not two switches");
-                using (var d = new ScanSettingsDialog(new ScanSettings { SelectKey = 0xA2 }))
-                {
-                    d.BeginCapture(2);
-                    Assert(d.TryCapture(Keys.ControlKey) && d.Result.StepKey != 0x11, "…and the window refuses it as the second");
-                }
-
-                // AltGr: Windows sends an extra left Ctrl (scan code 0x21D) before the right Alt.
-                const int Fake = ScanInput.AltGrCtrlScanCode;
-                var ctrl = new ScanSettings { SelectKey = 0x11 };
+                var def = new ScanSettings { TwoSwitch = true, BackSwitch = true };
                 int n = 0;
-                var inp3 = new ScanInput(() => ctrl, () => n++, () => { }, () => { });
-                Assert(!inp3.Handle(0xA2, true, false, Fake) && !inp3.Handle(0xA5, true, false) && !inp3.Handle(0xA2, false, false, Fake) && !inp3.Handle(0xA5, false, false) && n == 0,
-                    "Ctrl as the switch: AltGr is typed as before (both its keys pass, no press)");
-                Assert(inp3.Handle(0xA2, true, false, 0x1D) && n == 1 && inp3.Handle(0xA2, false, false, 0x1D), "…a real Ctrl is the switch");
-                var altSw = new ScanSettings { SelectKey = 0x12 };
-                n = 0;
-                var inp4 = new ScanInput(() => altSw, () => n++, () => { }, () => { });
-                Assert(inp4.Handle(0xA2, true, false, Fake) && inp4.Handle(0xA5, true, false) && n == 1 && inp4.Handle(0xA2, false, false, Fake) && inp4.Handle(0xA5, false, false)
-                    && !inp4.Handle(0xA2, false, false, Fake), "Alt as the switch: AltGr is one press and both its keys are taken, down and up");
-                using (var d = new ScanSettingsDialog(new ScanSettings()))
-                {
-                    d.BeginCapture(1);
-                    Assert(d.TryCapture(Keys.ControlKey, altGrFollows: true) && d.TryCapture(Keys.Menu) && d.Result.SelectKey == 0x12,
-                        "choosing AltGr: its extra Ctrl is passed over, Alt is chosen");
-                }
+                var inp = new ScanInput(() => def, () => n++, () => n++, () => n++, null, () => n++);
+                Assert(new[] { 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5 }.All(vk => !inp.Handle(vk, true, false) && !inp.Handle(vk, false, false)) && n == 0,
+                    "while scanning, Shift, Ctrl, Alt and AltGr reach the program that is typed in");
             }
 
             Section("Scanning — sounds");

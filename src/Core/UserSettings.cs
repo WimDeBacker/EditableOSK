@@ -1,5 +1,5 @@
-// UserSettings.cs — what belongs to the person at this PC and not to a keyboard layout: for now the language of the screens (menus and
-// dialog windows). It is kept in %AppData%\EditableOSK\user.xml (see UserData), so one layout can be used by people who read different
+// UserSettings.cs — what belongs to the person at this PC and not to a keyboard layout: the language of the screens (menus and dialog
+// windows), the theme, the typing switches, scanning, the recent keyboards and the personal settings of P12 (PersonalSettings). It is kept in %AppData%\EditableOSK\user.xml (see UserData), so one layout can be used by people who read different
 // languages, and a layout carries only the language of the keyboard itself (LayoutMeta.Language: its names and its word prediction).
 
 using System;
@@ -54,7 +54,52 @@ namespace OnScreenKeyboard
         }
 
         /// <summary>For the tests: forget what was read, so the next access reads the file (or the default) again.</summary>
-        internal static void Reset() { _interfaceLanguage = null; _languageIsChoice = false; _scan = null; _frenchSpacing = null; _frenchSpacingRead = false; _autoTypography = null; _spaceAfterPrediction = null; _theme = null; _recent = null; }
+        internal static void Reset() { _interfaceLanguage = null; _languageIsChoice = false; _scan = null; _frenchSpacing = null; _frenchSpacingRead = false; _autoTypography = null; _spaceAfterPrediction = null; _theme = null; _recent = null; _positions = null; _personal = null; _personalStored = false; }
+
+        // ── The person's settings that keyboards of earlier versions carried (todo P12, PersonalSettings) ──────────────────────────────
+
+        private static PersonalSettings _personal;
+        private static bool _personalStored;       // true once user.xml holds them (read, taken over or set)
+
+        /// <summary>The person's settings (a copy: change them through <see cref="SetPersonal"/>). The defaults until they are stored.</summary>
+        internal static PersonalSettings Personal { get { LoadPersonalOnce(); return _personal.Clone(); } }
+
+        /// <summary>True when user.xml holds the person's settings (after the one-time take-over or a change).</summary>
+        internal static bool HasPersonal { get { LoadPersonalOnce(); return _personalStored; } }
+
+        internal static void SetPersonal(PersonalSettings value)
+        {
+            LoadPersonalOnce();
+            if (_personalStored && _personal.SameAs(value)) return;
+            _personal = value.Clone(); _personalStored = true;
+            Save();
+        }
+
+        /// <summary>
+        /// Once, at the first start of a version with personal settings: the values of the keyboard that is open (as an earlier version kept them in
+        /// the keyboard) become the person's, so nothing changes for them. Does nothing when user.xml already holds them. Returns true when it took them.
+        /// </summary>
+        internal static bool TakeOverPersonal(LayoutMeta meta, WindowState window)
+        {
+            if (HasPersonal || meta == null || window == null) return false;
+            SetPersonal(PersonalSettings.From(meta, window));
+            return true;
+        }
+
+        private static void LoadPersonalOnce()
+        {
+            if (_personal != null) return;
+            _personal = new PersonalSettings();
+            try
+            {
+                string path = PathOfFile;
+                if (!File.Exists(path)) return;
+                var doc = new XmlDocument();
+                doc.Load(path);
+                if (doc.SelectSingleNode("/UserSettings/Personal") is XmlElement e) { _personal = PersonalSettings.Read(e); _personalStored = true; }
+            }
+            catch { }
+        }
 
         // ── Keyboards opened from elsewhere (todo 11.6) ─────────────────────────────────────────────────────────────────────────────
         // Open a keyboard lists the person's folder and, under it, the keyboards they opened from other folders (a USB stick, a shared
@@ -97,6 +142,66 @@ namespace OnScreenKeyboard
                     string p = n.Attributes?["Path"]?.Value;
                     if (!string.IsNullOrWhiteSpace(p) && list.Count < RecentMax && !list.Contains(p, StringComparer.OrdinalIgnoreCase)) list.Add(p);
                 }
+            }
+            catch { }
+            return list;
+        }
+
+        // ── The place of each keyboard on the screen (todo 12.4) ─────────────────────────────────────────────────────────────────────
+
+        /// <summary>How many keyboards the place is remembered of (the ones moved last).</summary>
+        internal const int PositionsMax = 100;
+
+        private static System.Collections.Generic.List<(string File, Point At)> _positions;      // the one moved last first
+
+        private static System.Collections.Generic.List<(string File, Point At)> Positions => _positions ??= LoadPositions();
+
+        /// <summary>The top left corner the person gave this keyboard, or null when they never moved it.</summary>
+        internal static Point? PositionOf(string file)
+        {
+            int i = PositionIndex(file);
+            return i < 0 ? null : Positions[i].At;
+        }
+
+        /// <summary>Remembers the place the person gave this keyboard and saves.</summary>
+        internal static void SetPosition(string file, Point at)
+        {
+            if (string.IsNullOrWhiteSpace(file)) return;
+            int i = PositionIndex(file);
+            if (i >= 0 && Positions[i].At == at) return;
+            if (i >= 0) Positions.RemoveAt(i);
+            try { Positions.Insert(0, (Path.GetFullPath(file), at)); } catch { return; }
+            if (Positions.Count > PositionsMax) Positions.RemoveRange(PositionsMax, Positions.Count - PositionsMax);
+            Save();
+        }
+
+        /// <summary>A keyboard goes on under another file name (the automatic copy, Save As): it keeps the place it had.</summary>
+        internal static void CopyPosition(string from, string to)
+        {
+            if (PositionOf(from) is Point p) SetPosition(to, p);
+        }
+
+        private static int PositionIndex(string file)
+        {
+            if (string.IsNullOrWhiteSpace(file)) return -1;
+            try { string full = Path.GetFullPath(file); return Positions.FindIndex(p => string.Equals(p.File, full, StringComparison.OrdinalIgnoreCase)); }
+            catch { return -1; }
+        }
+
+        private static System.Collections.Generic.List<(string File, Point At)> LoadPositions()
+        {
+            var list = new System.Collections.Generic.List<(string File, Point At)>();
+            try
+            {
+                string path = PathOfFile;
+                if (!File.Exists(path)) return list;
+                var doc = new XmlDocument();
+                doc.Load(path);
+                foreach (XmlNode n in doc.SelectNodes("/UserSettings/Positions/Pos"))
+                    if (n is XmlElement e && e.GetAttribute("File").Length > 0 && list.Count < PositionsMax
+                        && int.TryParse(e.GetAttribute("X"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int x)
+                        && int.TryParse(e.GetAttribute("Y"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int y))
+                        list.Add((e.GetAttribute("File"), new Point(x, y)));
             }
             catch { }
             return list;
@@ -307,6 +412,22 @@ namespace OnScreenKeyboard
                     w.WriteAttributeString("RowColor", (s.RowColor.ToArgb() & 0xFFFFFF).ToString("X6", CultureInfo.InvariantCulture));
                     w.WriteAttributeString("KeyColor", (s.KeyColor.ToArgb() & 0xFFFFFF).ToString("X6", CultureInfo.InvariantCulture));
                     w.WriteEndElement();
+                    LoadPersonalOnce();                // read what the file says before it is rewritten
+                    if (_personalStored) _personal.Write(w);
+                    var positions = Positions;         // read what the file says before it is rewritten
+                    if (positions.Count > 0)
+                    {
+                        w.WriteStartElement("Positions");
+                        foreach (var (file, at) in positions)
+                        {
+                            w.WriteStartElement("Pos");
+                            w.WriteAttributeString("File", file);
+                            w.WriteAttributeString("X", at.X.ToString(CultureInfo.InvariantCulture));
+                            w.WriteAttributeString("Y", at.Y.ToString(CultureInfo.InvariantCulture));
+                            w.WriteEndElement();
+                        }
+                        w.WriteEndElement();
+                    }
                     var recent = RecentKeyboards;      // read what the file says before it is rewritten
                     if (recent.Count > 0)
                     {

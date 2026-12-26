@@ -140,6 +140,36 @@ namespace OnScreenKeyboard
         internal static string OwnCopyPath(string readyMade) => Path.Combine(KeyboardsFolder, Path.GetFileName(readyMade));
 
         /// <summary>
+        /// The file a layout key (<c>layout:…</c>) leads to: a full path as it is, else the file next to the keyboard with the key
+        /// (<paramref name="layoutDir"/>, may be null), else the ready-made keyboard of that name. It does not have to exist.
+        /// </summary>
+        internal static string ResolveLayoutLink(string link, string layoutDir)
+        {
+            if (string.IsNullOrEmpty(link)) return null;
+            if (Path.IsPathRooted(link)) return link;
+            if (layoutDir != null)
+            {
+                string candidate = Path.Combine(layoutDir, link);
+                if (File.Exists(candidate)) return candidate;
+            }
+            return Path.Combine(ReadyMadeFolder, link);
+        }
+
+        /// <summary>
+        /// What a layout key stores for <paramref name="file"/>: a short name when that leads to this very file, so the keyboard still works
+        /// on another PC; else the full path. A ready-made keyboard of which the person's folder has a file of the same name gets its full path:
+        /// the keyboard with the key is (or becomes, with this change) a file in that folder, where the short name leads to the person's file.
+        /// </summary>
+        internal static string LayoutLinkTo(string file, string layoutDir)
+        {
+            string link = IsReadyMade(file) ? Path.GetFileName(file)
+                        : layoutDir != null ? Path.GetRelativePath(layoutDir, file) : file;
+            if (link.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(link)) return file;
+            if (IsReadyMade(file) && File.Exists(OwnCopyPath(file))) return file;
+            return string.Equals(Path.GetFullPath(ResolveLayoutLink(link, layoutDir)), Path.GetFullPath(file), StringComparison.OrdinalIgnoreCase) ? link : file;
+        }
+
+        /// <summary>
         /// One-time move from earlier versions, which wrote next to the exe: copies <c>settings.xml</c> and the <c>*.learned.wfq</c> files of
         /// <paramref name="appFolder"/> into the user folder, but never over a file that is already there. The old files stay (they may not be
         /// removable without administrator rights). Returns the names that were copied.

@@ -305,6 +305,7 @@
   <String key="scan: sound both"                 value="Beide" />
   <String key="scan: hint"                       value="Esc pauzeert het scannen. Druk op de keuzetoets om opnieuw te beginnen." />
   <String key="scan: key taken"                  value="Die toets is de andere schakelaar. Kies een andere toets." />
+  <String key="scan: no modifier"                value="Shift, Ctrl en Alt kunnen geen schakelaar zijn. Kies een andere toets." />
   <String key="Space"                            value="Spatie" />
   <String key="wp: nothing to export"            value="Exporteren kan zodra er woorden zijn geleerd." />
   <String key="wp: no candidates"                value="Nog geen kandidaten." />
@@ -472,8 +473,6 @@
   <String key="wiz: more capital"           value="hoofdletter zoals ze is" />
   <String key="wiz: paste hint 2"           value="Speciale toetsen: [Enter] [Backspace] [Tab] [Spatie] [Omhoog] [Omlaag] [Links] [Rechts]" />
   <String key="wiz: paste hint 3"           value="&quot;geciteerde zin&quot; is één toets; _ is een lege toets." />
-  <String key="wiz: Select layout"          value="Selecteer een bestaand lay-outbestand" />
-  <String key="wiz: Select theme file"      value="Selecteer een lay-outbestand om het thema van te kopiëren" />
   <String key="wiz: copy info"              value="Toetsen worden gekopieerd van: {0}" />
   <String key="wiz: preview description"    value="{0} rijen, {1} kolommen; de laatste kolom van de eerste rij bevat de tandwieltoets." />
   <String key="wiz: p2 sub blank"           value="Kies hoeveel rijen en kolommen het toetsenbord heeft. De laatste kolom komt erbij voor de instellingsknop." />

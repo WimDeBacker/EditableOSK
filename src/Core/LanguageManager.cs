@@ -382,6 +382,7 @@ namespace OnScreenKeyboard
             ["scan: sound both"]                 = "Both",
             ["scan: hint"]                       = "Esc pauses scanning. Press the select key to start again.",
             ["scan: key taken"]                  = "That key is the other switch. Choose a different key.",
+            ["scan: no modifier"]                = "Shift, Ctrl and Alt cannot be a switch. Choose a different key.",
             ["Space"]                            = "Space",
             ["wp: nothing to export"]            = "Export becomes available after words have been learned.",
             ["wp: no candidates"]                = "No candidates yet.",
@@ -610,8 +611,6 @@ namespace OnScreenKeyboard
             ["wiz: paste hint 2"]               = "Special keys: [Enter] [Backspace] [Tab] [Space] [Up] [Down] [Left] [Right]",
             ["wiz: paste hint 3"]               = "\"quoted phrase\" is one key; _ is a blank key.",
             // Select dialogs
-            ["wiz: Select layout"]              = "Select existing layout file",
-            ["wiz: Select theme file"]          = "Select layout file to copy theme from",
             // Errors
             ["wiz: copy info"]                  = "Keys will be copied from: {0}",
             ["wiz: preview description"]        = "{0} rows, {1} columns; the last column of the first row holds the gear key.",

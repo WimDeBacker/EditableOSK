@@ -199,7 +199,7 @@ namespace OnScreenKeyboard
         // Master switch for the learning engine. RecordWord/PromoteCandidate are
         // no-ops while this is false. Defaults to true (learning starts working
         // immediately without any setup); KeyboardForm keeps this in sync with
-        // LayoutMeta.WordLearningEnabled after every load and whenever the user
+        // PersonalSettings.WordLearningEnabled after every load and whenever the user
         // toggles the "Remember typed words" checkbox.
         public static bool LearningEnabled { get; set; } = true;
 

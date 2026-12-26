@@ -1,7 +1,7 @@
 // ModifierLatch.cs — the state of a Shift / Ctrl / Alt key on the on-screen keyboard.
 //
 // A modifier is Off, Latched (applies to the next key only, then switches off) or Locked (stays on until it is tapped again,
-// like Caps Lock). "Sticky modifiers" (LayoutMeta.StickyModifiers) decides whether the Locked state exists:
+// like Caps Lock). "Sticky modifiers" (PersonalSettings.StickyModifiers) decides whether the Locked state exists:
 //   off  one tap latches, the next tap clears it;
 //   on   tap 1 latches, tap 2 locks, tap 3 clears (the Windows Sticky Keys behaviour).
 // Caps is a lock only (lockOnly): one tap switches it on, the next tap off, whatever the option says, like the Caps Lock key.
