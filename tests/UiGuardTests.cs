@@ -115,6 +115,9 @@ namespace OnScreenKeyboard
                     var clip = a.RectangleToScreen(a.ClientRectangle);
                     bool scrolls = a is ScrollableControl sc && sc.AutoScroll;
                     if (r.Right > clip.Right + 1) { if (scrolls) r.Width = clip.Right - r.X; else where = $"right edge {r.Right - clip.Right} px past {a.GetType().Name}"; }
+                    // The left and top edges too: buttons anchored to the right that do not fit push the first one out on the left (the wizard's footer in Dutch).
+                    if (where == null && r.X < clip.X - 1) { if (scrolls) { r.Width = r.Right - clip.X; r.X = clip.X; } else where = $"left edge {clip.X - r.X} px before {a.GetType().Name}"; }
+                    if (where == null && r.Y < clip.Y - 1) { if (scrolls) { r.Height = r.Bottom - clip.Y; r.Y = clip.Y; } else where = $"top edge {clip.Y - r.Y} px above {a.GetType().Name}"; }
                     if (where == null && r.Bottom > clip.Bottom + 1) { if (scrolls) r.Height = clip.Bottom - r.Y; else where = $"bottom edge {r.Bottom - clip.Bottom} px past {a.GetType().Name}"; }
                 }
                 if (where != null) bad.Add($"{Describe(c)} cut off: {where}");

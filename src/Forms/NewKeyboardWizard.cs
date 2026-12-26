@@ -164,6 +164,8 @@ namespace OnScreenKeyboard
             _btnBack   = MakeTouchButton(() => Lang.T("← Back"));
             _btnNext   = MakeTouchButton(() => Lang.T("Next →"), FluentButton.Variant.Primary);
             _btnCreate = MakeTouchButton(() => Lang.T("Create"), FluentButton.Variant.Success);
+            // Less room around the text than elsewhere: three equally wide buttons with long words must fit the narrowest window.
+            foreach (var b in new[] { _btnCancel, _btnBack, _btnNext, _btnCreate }) b.Padding = new Padding(12, 0, 12, 0);
             BuildFrame(MakeFooter(_lblStep, _btnCancel, _btnBack, _btnNext, _btnCreate), withSections: false);
             _btnCancel.Click += (s, e) => { DialogResult = DialogResult.Cancel; Close(); };
             _btnBack.Click   += (s, e) => Navigate(-1);

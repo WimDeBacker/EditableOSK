@@ -815,18 +815,35 @@ namespace OnScreenKeyboard
             foreach (var b in buttons) b.Anchor = AnchorStyles.Right;
             // One line: the left slot, then the buttons at the right. When they do not fit together the buttons take a line of their own
             // under the left slot (the wizard's "Step 2 of 4").
+            // On the narrowest window even that can be too wide in a language with long words (Dutch, Spanish): then the buttons get less
+            // room around their text, and the first one no gap on its left.
+            var sides = buttons.Select(b => b.Padding.Left).ToArray();        // design pixels
+            void Tighten(bool tight)
+            {
+                for (int i = 0; i < buttons.Length; i++)
+                {
+                    int side = (int)Math.Round((tight ? Math.Min(10, sides[i]) : sides[i]) * DeviceDpi / 96.0);
+                    if (buttons[i].Padding.Left != side) buttons[i].Padding = new Padding(side, 0, side, 0);
+                    var m = buttons[i].Margin;
+                    int left = tight && i == 0 ? 0 : (int)Math.Round(Touch.Gap * DeviceDpi / 96.0);
+                    if (m.Left != left) buttons[i].Margin = new Padding(left, m.Top, m.Right, m.Bottom);
+                }
+            }
             f.AddVariant(() =>
             {
+                Tighten(false);
                 var cells = new List<AdaptiveTable.Cell>();
                 if (leftSlot != null) cells.Add(new AdaptiveTable.Cell(leftSlot, 0, 0));
                 for (int i = 0; i < buttons.Length; i++) cells.Add(new AdaptiveTable.Cell(buttons[i], 2 + i, 0));
                 return cells;
             });
-            if (leftSlot != null)
+            foreach (bool tight in leftSlot != null ? new[] { false, true } : new[] { true })
                 f.AddVariant(() =>
                 {
-                    var cells = new List<AdaptiveTable.Cell> { new AdaptiveTable.Cell(leftSlot, 0, 0, 2 + buttons.Length) };
-                    for (int i = 0; i < buttons.Length; i++) cells.Add(new AdaptiveTable.Cell(buttons[i], 2 + i, 1));
+                    Tighten(tight);
+                    var cells = new List<AdaptiveTable.Cell>();
+                    if (leftSlot != null) cells.Add(new AdaptiveTable.Cell(leftSlot, 0, 0, 2 + buttons.Length));
+                    for (int i = 0; i < buttons.Length; i++) cells.Add(new AdaptiveTable.Cell(buttons[i], 2 + i, leftSlot != null ? 1 : 0));
                     return cells;
                 });
             return f;
