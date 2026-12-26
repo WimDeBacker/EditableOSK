@@ -52,7 +52,7 @@ namespace OnScreenKeyboard
             foreach (bool on in new[] { false, true })
             {
                 StartWithWindows.Set(on);
-                using var f = KeyboardEditor();
+                using var f = PersonalEditor();
                 Assert(Chk(f, "_chkStartWithWindows").Checked == on && f.ResultStartWithWindows == on, $"{(on ? "on" : "off")}: the check box shows it");
                 Chk(f, "_chkStartWithWindows").Checked = !on;
                 Assert(f.ResultStartWithWindows == on, "…a click alone changes nothing (Cancel keeps the old state)");

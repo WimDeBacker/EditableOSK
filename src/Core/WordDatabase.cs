@@ -1172,7 +1172,7 @@ namespace OnScreenKeyboard
                 .ToList();
 
         /// <summary>
-        /// Forgets a learned word (Edit Keyboard › Word prediction › Learned words). A word the program added itself goes completely: the
+        /// Forgets a learned word (Personal settings › Word prediction › Learned words). A word the program added itself goes completely: the
         /// word with its own word pairs, and every learned pair that leads to it (otherwise it would still be suggested after the word
         /// before it). A word of the base list keeps its place in the list and its pairs, and only its personal use goes back to 0.
         /// Typed again, the word is learned again from the start. Saved by the next save, like every other change; UI thread only.

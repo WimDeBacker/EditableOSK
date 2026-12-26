@@ -35,6 +35,12 @@ namespace OnScreenKeyboard
         /// </summary>
         public bool ResultGroupsChanged { get; private set; }
 
+        /// <summary>The stylegroups as they are after Manage Stylegroups (copies: the keyboard keeps its own until the caller takes these over).</summary>
+        public List<KeyGroup> ResultGroups => _groups;
+
+        /// <summary>The stylegroups that were deleted or renamed, in order: the caller lets the other keys follow.</summary>
+        internal List<GroupRenames> GroupChanges { get; } = new List<GroupRenames>();
+
         // ── What a layer's action can be ──────────────────────────────
         private enum SendMode { Text, KeySequence, Modifier, WordPrediction, Layout }
 
@@ -85,7 +91,10 @@ namespace OnScreenKeyboard
         private readonly bool[]      _layerTouched = new bool[Layers];     // the user changed this layer's action
         private readonly int         _initColSpan, _initRowSpan, _maxCols, _maxRows;
         private readonly HashSet<int> _usedWpSlots;                        // slots used by OTHER keys
-        private readonly List<KeyGroup> _groups;
+        private readonly List<KeyGroup> _groups;                           // copies: Cancel drops a change of the groups too
+        private List<string>         _otherKeyGroups;                      // the group of every OTHER key, to say how many keys a group is used by
+        private Label                _lblGroupUse;
+        private bool                 _leftGroup;                           // the person took the key out of its group: it keeps the look it showed
         private readonly string      _layoutDir;
         private readonly Color       _globalBorderColor;
         private readonly VisualTheme _ownerGlobal;
@@ -186,12 +195,14 @@ namespace OnScreenKeyboard
         /// <param name="maxRows">Total rows in the layout — caps the height stepper.</param>
         /// <param name="usedWpSlots">Word-prediction slots already used by other keys.</param>
         /// <param name="groups">Named key groups available in this layout.</param>
+        /// <param name="otherKeyGroups">The group of every other key of the keyboard, to say how many keys a group is used by; null: not said.</param>
         /// <param name="layoutDir">Folder of the current layout file (start folder of Browse, base for relative paths).</param>
-        public KeyEditorForm(KeyProps props, Form owner, int colSpan = 1, int rowSpan = 1, int maxCols = 14, int maxRows = 6, HashSet<int> usedWpSlots = null, List<KeyGroup> groups = null, string layoutDir = null)
+        public KeyEditorForm(KeyProps props, Form owner, int colSpan = 1, int rowSpan = 1, int maxCols = 14, int maxRows = 6, HashSet<int> usedWpSlots = null, List<KeyGroup> groups = null, string layoutDir = null, IEnumerable<string> otherKeyGroups = null)
         {
             _original    = props;
             _layoutDir   = layoutDir;
-            _groups      = groups ?? new List<KeyGroup>();
+            _groups      = groups?.Select(g => g.Clone()).ToList() ?? new List<KeyGroup>();
+            _otherKeyGroups = otherKeyGroups?.ToList();
             _maxCols     = Math.Max(1, maxCols);
             _usedWpSlots = usedWpSlots ?? new HashSet<int>();
             _origSend[0] = props.Send ?? ""; _origSend[1] = props.ShiftSend ?? ""; _origSend[2] = props.AltGrSend ?? "";
@@ -245,6 +256,7 @@ namespace OnScreenKeyboard
             for (int i = 0; i < _groups.Count && i + 1 < _cmbGroup.Items.Count; i++)      // the names follow the language of the screens
                 _cmbGroup.Items[i + 1].Text = GroupNames.Display(_groups[i]);
             _cmbGroup.ShowSelection();
+            UpdateGroupUse();
             UpdatePickerTexts();
             if (_valueShowsWp) ShowWpValue();
             if (LayersDisabled) SetHint(WpHint);
@@ -478,13 +490,14 @@ namespace OnScreenKeyboard
 
         private void BuildAppearanceSection(TableLayoutPanel look)
         {
-            // Group: a chooser plus the button that manages the groups.
+            // The stylegroup first (it is about more keys than this one), then what only this key has, under a heading of its own.
+            // Group: a chooser plus the button that opens the group of this key, or the list when it has none.
             // Beside each other when they fit, the button under the chooser when they do not (a chooser squeezed to nothing helps nobody).
             var group = new AdaptiveTable { ColumnCount = 2 };
             group.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             group.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             _cmbGroup = new TouchChoiceButton { RowHeight = 44, Dock = DockStyle.Fill, Margin = new Padding(0, 0, Touch.Gap, 0), TabIndex = 0, MinimumSize = new Size(Touch.InputMinWidth / 2, Touch.Target) };
-            _btnGroupEdit = MakeTouchButton(() => Lang.T("Manage Groups…"));
+            _btnGroupEdit = MakeTouchButton(() => Lang.T(SelectedGroupId() == null ? "Manage Groups…" : "Edit group…"));
             _btnGroupEdit.Margin = Padding.Empty;
             _btnGroupEdit.TabIndex = 1;
             group.AddVariant(() =>
@@ -498,10 +511,13 @@ namespace OnScreenKeyboard
                 return new[] { new AdaptiveTable.Cell(_cmbGroup, 0, 0, 2), new AdaptiveTable.Cell(_btnGroupEdit, 0, 1, 2) };
             });
             AddRow(look, () => Lang.T("Group"), group);
+            _lblGroupUse = HintLabel(1);
+            AddInputHint(look, _lblGroupUse);
             RebuildGroupChooser("", refresh: false);
             SetTip(_btnGroupEdit, () => Lang.T("tip: Manage Groups"));
-            _cmbGroup.SelectedIndexChanged += (s, e) => { RefreshAppearanceFromGroup(); Refresh2(); };
+            _cmbGroup.SelectedIndexChanged += (s, e) => { _leftGroup = false; RefreshAppearanceFromGroup(); Refresh2(); UpdateGroupUse(); };
             _btnGroupEdit.Click += (s, e) => OpenGroupEditor();
+            AddWideRow(look, Heading(() => Lang.T("key: only this")), fill: false);
 
             // Font: every installed font, so the flyout scrolls and can be searched.
             _cmbFont = new TouchChoiceButton { RowHeight = 44, Searchable = true };
@@ -562,21 +578,48 @@ namespace OnScreenKeyboard
         {
             // Index 0 is "(no group)" — pass null so GroupEditorForm shows the first real group.
             string current = SelectedGroupId();
-            using var dlg = new GroupEditorForm(_groups, initialGroupName: current);
-            if (dlg.ShowDialog(this) != DialogResult.OK) return;
-            _groups.Clear();
-            _groups.AddRange(dlg.ResultGroups);
-            ResultGroupsChanged = true;
-            // The keys name their group, so renamed and deleted groups must reach them: the layout's keys through the event, and the
-            // chooser here follows the group this key has (a renamed group is found under its new name, a deleted one means no group).
-            var changes = dlg.Changes;
-            if (changes != null && changes.Any) GroupsRenamed?.Invoke(changes);
-            RebuildGroupChooser(changes?.Map(current ?? "") ?? current ?? "", refresh: true);
+            using var dlg = new GroupEditorForm(_groups, initialGroupName: current, keyGroups: _otherKeyGroups?.Append(current ?? "").ToList());
+            if (dlg.ShowDialog(this) == DialogResult.OK) TakeGroups(dlg.ResultGroups, dlg.Changes);
             _cmbGroup.Focus();
         }
 
-        /// <summary>Raised when the Group Editor, opened from here, renamed or deleted groups: the owner updates the group name of every key.</summary>
-        internal event Action<GroupRenames> GroupsRenamed;
+        /// <summary>
+        /// Takes over what Manage Stylegroups returned. Nothing reaches the keyboard yet: the caller takes the groups over with Apply, and
+        /// Cancel of this window drops them (owner 2026-12-26; before, they were applied at once and Undo did not know them).
+        /// </summary>
+        internal void TakeGroups(List<KeyGroup> groups, GroupRenames changes)
+        {
+            string current = SelectedGroupId() ?? "";
+            bool ownLook = current.Length == 0 && (_leftGroup || OwnLookEdited());      // what was chosen for this key alone is not loaded again
+            _groups.Clear();
+            _groups.AddRange(groups);
+            ResultGroupsChanged = true;
+            // The keys name their group, so renamed and deleted groups must reach them: the other keys through GroupChanges, and the
+            // chooser here follows the group this key has (a renamed group is found under its new name, a deleted one means no group).
+            if (changes != null && changes.Any)
+            {
+                GroupChanges.Add(changes);
+                _otherKeyGroups = _otherKeyGroups?.Select(changes.Map).ToList();
+                current = changes.Map(current);
+            }
+            RebuildGroupChooser(current, refresh: !ownLook);
+        }
+
+        /// <summary>True when the look shown is no longer the one that was loaded (a key without a group).</summary>
+        private bool OwnLookEdited() =>
+            !ColorsMatchRgb(_chipFont.Value, _loadedFontColor) || !ColorsMatchRgb(_chipKey.Value, _loadedKeyColor) ||
+            !ColorsMatchRgb(_chipBorder.Value, _loadedBorderColor) || _fontUserChanged ||
+            (_chkAutoSize.Checked ? 0 : (int)_stpFontSize.Value) != _loadedFontSize || (int)_stpBorderThickness.Value != _loadedBorderThickness;
+
+        /// <summary>The line under the group (how many keys it is used by) and the text of the button beside it follow the chosen group.</summary>
+        private void UpdateGroupUse()
+        {
+            if (_lblGroupUse == null) return;
+            string id = SelectedGroupId();
+            _lblGroupUse.Text = id == null ? Lang.T("group: key has none")
+                              : GroupEditorForm.UsageText(id, _otherKeyGroups?.Append(id).ToList());
+            _btnGroupEdit.Text = Lang.T(id == null ? "Manage Groups…" : "Edit group…");
+        }
 
         /// <summary>
         /// The id of the group chosen in the chooser, or null for "(no group)". The chooser shows the names of the groups; row i (from 1)
@@ -601,6 +644,7 @@ namespace OnScreenKeyboard
             }
             _cmbGroup.SetItems(items, idx);
             if (refresh) { RefreshAppearanceFromGroup(); Refresh2(); }
+            UpdateGroupUse();
         }
 
         // ══════════════════════════════════════════════════════════════
@@ -1324,6 +1368,7 @@ namespace OnScreenKeyboard
                 int gi = string.IsNullOrEmpty(p.GroupName) ? -1 : _groups.FindIndex(g => g.Name == p.GroupName) + 1;   // row 0 is "(no group)"
                 _cmbGroup.SelectSilently(gi > 0 ? gi : 0);
                 RefreshAppearanceFromGroup();
+                UpdateGroupUse();
 
                 // Layer 0 (Normal): the full set of types.
                 var mode0 = DetectSendMode(p.Send ?? "", p.Label ?? "");
@@ -1517,6 +1562,8 @@ namespace OnScreenKeyboard
                      : !IsHandleCreated || !Visible || TouchMessage.Confirm(this, title, text);     // not on screen: no window to ask in
             if (!yes) return false;
             _cmbGroup.SelectSilently(0);                              // raises nothing: the shown values stay, only the group goes
+            _leftGroup = true;
+            UpdateGroupUse();
             return true;
         }
 

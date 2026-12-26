@@ -624,18 +624,18 @@ namespace OnScreenKeyboard
                 BackStep = false, BackSwitch = true, BackKey = 0x7A, BackSwitchStepsBack = true, BackLongPress = true, LongPressStepsBack = false, BackHoldMs = 2000 };
             using (var d = new ScanSettingsDialog(given))
                 Assert(d.Result.SameAs(given), "…every value comes back unchanged");
-            using (var f = new KeyboardEditorForm(new VisualTheme(), new WindowState(), new LayoutMeta { SlowKeysMs = 400 }, owner: null))
+            using (var f = PersonalEditor(new PersonalSettings { SlowKeysMs = 400 }))
             {
                 var radio = Priv<TouchRadioButton>(f, "_optScanning");
-                Assert(!radio.Checked && Priv<TouchRadioButton>(f, "_optSlowKeys").Checked, "access control: Slow keys is shown when the keyboard has it");
+                Assert(!radio.Checked && Priv<TouchRadioButton>(f, "_optSlowKeys").Checked, "access control: Slow keys is shown when the person has it");
                 radio.Checked = true;
-                Assert(f.ApplyForTest() && f.ResultScan.Enabled && f.ResultMeta.SlowKeysMs == 0 && f.ResultMeta.DwellMs == 0,
+                Assert(f.ApplyForTest() && f.ResultScan.Enabled && f.ResultPersonal.SlowKeysMs == 0 && f.ResultPersonal.DwellMs == 0,
                     "choosing Scanning turns scanning on and slow keys and dwell off (one aid at a time)");
             }
-            using (var f = new KeyboardEditorForm(new VisualTheme(), new WindowState(), new LayoutMeta { DwellMs = 900 }, owner: null))
+            using (var f = PersonalEditor(new PersonalSettings { DwellMs = 900 }))
             {
                 Priv<TouchRadioButton>(f, "_optDwell").Checked = true;
-                Assert(f.ApplyForTest() && !f.ResultScan.Enabled && f.ResultMeta.DwellMs == 900, "choosing another aid leaves scanning off");
+                Assert(f.ApplyForTest() && !f.ResultScan.Enabled && f.ResultPersonal.DwellMs == 900, "choosing another aid leaves scanning off");
             }
             using (var d = new ScanSettingsDialog(new ScanSettings { SelectKey = 0x20, StepKey = 0x0D }))
             {

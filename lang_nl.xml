@@ -41,7 +41,7 @@
   <String key="tip: Undo"               value="Laatste bewerking ongedaan maken" />
   <String key="tip: Redo"               value="Ongedaan gemaakte bewerking opnieuw uitvoeren" />
   <String key="tip: Edit mode"          value="Overschakelen naar bewerkingsmodus" />
-  <String key="tip: Edit Keyboard"      value="Toetsenbord instellingen" />
+  <String key="tip: Edit Keyboard"      value="Toetsenbordinstellingen" />
   <String key="tip: Exit edit mode"     value="Bewerkingsmodus verlaten" />
   <String key="tip: Edit key"           value="Geselecteerde toets bewerken" />
   <String key="tip: Remove key"         value="Geselecteerde toets leegmaken" />
@@ -61,7 +61,7 @@
   <String key="tip: Color swatch"          value="Klik om de kleurenkiezer te openen" />
   <String key="tip: Hex color"             value="Typ een hexkleur (#RRGGBB)" />
   <String key="tip: Font size"             value="0 = automatisch aanpassen aan de toets" />
-  <String key="tip: Border thickness"      value="−1 = gebruik de dikte van de standaardstijlgroep  |  0 = geen rand" />
+  <String key="tip: Border thickness"      value="−1 = gebruik de dikte van de basis (alle toetsen)  |  0 = geen rand" />
   <String key="tip: Key width"             value="Relatieve breedte  (bijv. 1 = normaal,  1,5 = 50% breder)" />
   <String key="tip: Row span"              value="1 = normale hoogte  |  2 = dubbele hoogte (alleen laatste toets in kolom)" />
   <String key="tip: Record"                value="Een toets of sneltoets opnemen" />
@@ -99,7 +99,7 @@
   <String key="tb: Undo"      value="Ongedaan" />
   <String key="tb: Redo"      value="Opnieuw" />
   <String key="tb: Edit"      value="Bewerken" />
-  <String key="tb: Keyboard"  value="Instellingen" />
+  <String key="tb: Keyboard"  value="Toetsenbord" />
   <String key="tb: Exit"      value="Sluiten" />
   <String key="tb: Edit key"  value="Bewerk cel" />
   <String key="tb: Remove"    value="Wissen" />
@@ -171,7 +171,21 @@
   <String key="Preview"           value="Voorbeeld" />
 
   <!-- Keyboard editor -->
-  <String key="Edit Keyboard"      value="Toetsenbord bewerken" />
+  <String key="Personal settings"  value="Persoonlijke instellingen" />
+  <String key="Keyboard settings"  value="Toetsenbordinstellingen" />
+  <String key="tb: Personal"       value="Persoonlijk" />
+  <String key="tip: Personal settings" value="Persoonlijke instellingen: gelden voor elk toetsenbord" />
+  <String key="tab: Typing"        value="Typen" />
+  <String key="pers: goes first"   value="Gaat voor op elk toetsenbord" />
+  <String key="pers: as the keyboard" value="Zoals het toetsenbord" />
+  <String key="pers: show"         value="Tonen" />
+  <String key="pers: hide"         value="Verbergen" />
+  <String key="pers: own value"    value="Eigen waarde" />
+  <String key="pers: corner labels" value="Shift- en AltGr-labels" />
+  <String key="tip: pers corner labels" value="De kleine labels in de hoeken van de toetsen. &quot;Zoals het toetsenbord&quot; volgt de instelling van elk toetsenbord." />
+  <String key="tip: pers opacity"  value="&quot;Zoals het toetsenbord&quot; volgt de transparantie van elk toetsenbord; een eigen waarde geldt voor elk toetsenbord." />
+  <String key="pers: hint"         value="Je persoonlijke instelling gaat voor: {0}" />
+  <String key="wp: list of keyboard" value="Woordenlijst van het open toetsenbord: {0}" />
   <String key="Language"           value="Taal" />
   <String key="Layout file"        value="Lay-outbestand" />
   <String key="Window"             value="Venster" />
@@ -222,10 +236,22 @@
   <String key="layouts: other"                   value="Ander bestand…" />
   <String key="layouts: open"                    value="Openen" />
   <String key="layouts: none"                    value="Er zijn geen meegeleverde toetsenborden gevonden." />
-  <String key="style: keep current"              value="(huidige stijl behouden)" />
-  <String key="style: hint"                      value="Geeft het toetsenbord de kleuren van een standaardstijl: de achtergrond, de toetsen en de stijlgroepen. Een toets met een eigen kleur behoudt die." />
-  <String key="tip: Style"                       value="Kies een van de standaardstijlen van de wizard Nieuw toetsenbord. Ze wordt toegepast met Toepassen." />
-  <String key="group name: standard"             value="Standaard" />
+  <String key="style: keep current"              value="(huidige stijl)" />
+  <String key="style: hint"                      value="De stijl wijzigt de achtergrond, de toetsen en de stijlgroepen. Een toets met een eigen kleur behoudt die." />
+  <String key="tip: Style"                       value="Kies een kant-en-klare stijl. De achtergrond en de stijlgroepen kun je daarna nog aanpassen." />
+  <String key="style: ready-made" value="Kant-en-klare stijl" />
+  <String key="style: adapted" value="{0} (aangepast)" />
+  <String key="style: per kind" value="Per soort toets" />
+  <String key="style: groups hint" value="Kleuren en lettertype per soort toets, zoals klinkers en cijfers." />
+  <String key="style: labels" value="Labels" />
+  <String key="Edit group…" value="Stijlgroep &amp;bewerken…" />
+  <String key="key: only this" value="Alleen deze toets" />
+  <String key="group: key has none" value="Deze toets heeft een eigen uiterlijk en volgt geen stijlgroep." />
+  <String key="group: used by" value="Geldt voor {0} toetsen." />
+  <String key="group: used by one" value="Geldt voor 1 toets." />
+  <String key="group: used by none" value="Geen enkele toets gebruikt deze stijlgroep." />
+  <String key="group: base hint" value="De basis: wat een andere stijlgroep niet zelf instelt, komt hiervan." />
+  <String key="group name: standard"             value="Alle toetsen (basis)" />
   <String key="group default: prediction"        value="Woordvoorspelling" />
   <String key="group default: function-keys"     value="Functietoetsen" />
   <String key="group default: numbers"           value="Cijfers" />
@@ -335,17 +361,17 @@
   <String key="Name"                   value="&amp;Naam" />
   <String key="(inherit)"              value="(overnemen)" />
   <String key="0 = auto / inherit"     value="0 = auto / overnemen" />
-  <String key="(inherit standard)"     value="(standaard)" />
-  <String key="-1 = inherit standard"  value="-1 = standaard overnemen" />
-  <String key="Clear (inherit standard)" value="Wissen (standaard overnemen)" />
-  <String key="Inherit from standard"  value="Standaard overnemen" />
+  <String key="(inherit standard)"     value="(zoals de basis)" />
+  <String key="-1 = inherit standard"  value="-1 = zoals de basis" />
+  <String key="Clear (inherit standard)" value="Wissen (zoals de basis)" />
+  <String key="Inherit from standard"  value="Overnemen van de basis" />
   <String key="Inherit"                value="Overnemen" />
   <String key="Import..."              value="Importeren..." />
   <String key="inherited"              value="overgenomen" />
   <String key="(none / auto)"          value="(geen / auto)" />
   <String key="Clear"                  value="Wissen" />
   <String key="Delete Group"           value="Stijlgroep verwijderen" />
-  <String key="Delete group msg"       value="Stijlgroep &quot;{0}&quot; verwijderen?&#10;&#10;Toetsen die aan deze stijlgroep zijn toegewezen, keren terug naar de globale stijl." />
+  <String key="Delete group msg"       value="Stijlgroep &quot;{0}&quot; verwijderen?&#10;&#10;De toetsen ervan hebben dan geen stijlgroep meer en zien eruit zoals de basis (alle toetsen)." />
   <String key="New Group"              value="Nieuwe stijlgroep" />
   <String key="Import Groups"          value="Stijlgroepen importeren" />
   <String key="Select a layout file to import groups from" value="Selecteer een lay-outbestand om stijlgroepen uit te importeren" />
@@ -362,7 +388,7 @@
   <String key="Add"                    value="Toevoegen" />
   <String key="Name 'standard' is reserved." value="De naam 'standard' is gereserveerd." />
   <String key="A group with this name already exists." value="Er bestaat al een stijlgroep met deze naam." />
-  <String key="Update standard group style"  value="Stijl van de standaardstijlgroep bijwerken" />
+  <String key="Update standard group style"  value="De basis (alle toetsen) bijwerken" />
   <String key="Protected"              value="Beveiligd" />
 
   <!-- New Keyboard Wizard -->
@@ -388,7 +414,7 @@
   <String key="Info"                        value="I&amp;nfo" />
   <String key="Export as text…"             value="Opslaan als tekst…" />
   <String key="tip: Export as text"         value="Slaat de toetsen van dit toetsenbord op als gewoon tekstbestand: één rij per regel, één toets per woord. Je kunt het met de hand aanpassen en in de wizard Nieuw toetsenbord plakken. Kleuren, groepen en instellingen staan er niet in." />
-  <String key="info: language hint"         value="Deze teksten staan in de taal van het toetsenbord (Algemeen › Taal van het toetsenbord). Kies daar een andere taal om de teksten ook in die taal te schrijven." />
+  <String key="info: language hint"         value="Deze teksten staan in de taal van het toetsenbord (Taal › Toetsenbordtaal). Kies daar een andere taal om de teksten ook in die taal te schrijven." />
   <String key="info: Program"               value="Programma" />
   <String key="info: version"               value="Editable On-Screen Keyboard, versie {0}" />
   <String key="Reset"                       value="Herstellen" />
@@ -504,7 +530,7 @@
   <String key="wp: tip remember"         value="Onthoud de woorden en woordparen die je typt, zodat vaak gebruikte woorden sneller worden voorgesteld. Op elk moment uit te zetten voor privacy." />
   <String key="wp: learning on"          value="onthoudt woorden" />
   <String key="wp: learning off"         value="onthoudt geen woorden" />
-  <String key="wp: Database"             value="Database" />
+  <String key="wp: Database"             value="Woordenlijst" />
   <String key="wp: Auto"                 value="(automatisch)" />
   <String key="wp: Export…"              value="Exporteren…" />
   <String key="wp: Export learned words" value="Geleerde woorden exporteren" />
@@ -532,9 +558,9 @@
   <String key="wp: import wrong language" value="Deze woorden zijn geleerd voor de taal &quot;{0}&quot;, maar deze database is voor &quot;{1}&quot;." />
   <String key="wp: import target corrupt" value="De geleerde woorden op deze pc konden niet worden gelezen, dus er is niets toegevoegd." />
   <String key="wp: words"                value="woorden" />
-  <String key="wp: No database loaded"   value="Geen database geladen" />
+  <String key="wp: No database loaded"   value="Geen woordenlijst geladen" />
   <String key="wp: Export failed"        value="Exporteren mislukt:" />
-  <String key="wp: tip database"         value="Kies de woordendatabase voor dit toetsenbord." />
+  <String key="wp: tip database"         value="Kies de woordenlijst voor dit toetsenbord." />
   <String key="wp: tip export"           value="Exporteer de geleerde woorden naar een andere locatie (back-up of overzetten naar een andere pc)." />
   <String key="wp: Candidates"           value="Kandidaten" />
   <String key="wp: Promote"              value="Toevoegen" />

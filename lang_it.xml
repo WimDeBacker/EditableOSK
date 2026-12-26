@@ -61,7 +61,7 @@
   <String key="tip: Color swatch"          value="Fare clic per aprire il selettore colori" />
   <String key="tip: Hex color"             value="Digitare un colore esadecimale (#RRGGBB)" />
   <String key="tip: Font size"             value="0 = adatta automaticamente al tasto" />
-  <String key="tip: Border thickness"      value="−1 = spessore del gruppo di stile Standard  |  0 = nessun bordo" />
+  <String key="tip: Border thickness"      value="−1 = spessore della base (tutti i tasti)  |  0 = nessun bordo" />
   <String key="tip: Key width"             value="Larghezza relativa  (ad es. 1 = normale,  1,5 = 50% più largo)" />
   <String key="tip: Row span"              value="1 = altezza normale  |  2 = altezza doppia (solo l’ultimo tasto della colonna)" />
   <String key="tip: Record"                value="Registra un tasto o una scorciatoia" />
@@ -99,7 +99,7 @@
   <String key="tb: Undo"      value="Annulla" />
   <String key="tb: Redo"      value="Ripeti" />
   <String key="tb: Edit"      value="Modifica" />
-  <String key="tb: Keyboard"  value="Impost." />
+  <String key="tb: Keyboard"  value="Tastiera" />
   <String key="tb: Exit"      value="Esci" />
   <String key="tb: Edit key"  value="Mod. tasto" />
   <String key="tb: Remove"    value="Cancella" />
@@ -172,7 +172,21 @@
   <String key="Preview"           value="Anteprima" />
 
   <!-- Keyboard editor -->
-  <String key="Edit Keyboard"      value="Modifica tastiera" />
+  <String key="Personal settings"  value="Impostazioni personali" />
+  <String key="Keyboard settings"  value="Impostazioni della tastiera" />
+  <String key="tb: Personal"       value="Personali" />
+  <String key="tip: Personal settings" value="Impostazioni personali: le stesse per ogni tastiera" />
+  <String key="tab: Typing"        value="Digitazione" />
+  <String key="pers: goes first"   value="Ha la precedenza su ogni tastiera" />
+  <String key="pers: as the keyboard" value="Come la tastiera" />
+  <String key="pers: show"         value="Mostra" />
+  <String key="pers: hide"         value="Nascondi" />
+  <String key="pers: own value"    value="Valore personale" />
+  <String key="pers: corner labels" value="Etichette Shift e AltGr" />
+  <String key="tip: pers corner labels" value="Le piccole etichette negli angoli dei tasti. &quot;Come la tastiera&quot; segue l’impostazione di ogni tastiera." />
+  <String key="tip: pers opacity"  value="&quot;Come la tastiera&quot; segue la trasparenza di ogni tastiera; un valore personale vale per ogni tastiera." />
+  <String key="pers: hint"         value="L’impostazione personale ha la precedenza: {0}" />
+  <String key="wp: list of keyboard" value="Elenco di parole della tastiera aperta: {0}" />
   <String key="Language"           value="Lingua" />
   <String key="Layout file"        value="File di layout" />
   <String key="Window"             value="Finestra" />
@@ -223,10 +237,22 @@
   <String key="layouts: other"                   value="Altro file…" />
   <String key="layouts: open"                    value="Apri" />
   <String key="layouts: none"                    value="Non è stata trovata nessuna tastiera inclusa." />
-  <String key="style: keep current"              value="(mantieni lo stile attuale)" />
-  <String key="style: hint"                      value="Dà alla tastiera i colori di uno stile standard: lo sfondo, i tasti e i gruppi di stile. Un tasto con un colore proprio lo mantiene." />
-  <String key="tip: Style"                       value="Scegliere uno degli stili standard della procedura guidata Nuova tastiera. Viene applicato con Applica." />
-  <String key="group name: standard"             value="Standard" />
+  <String key="style: keep current"              value="(stile attuale)" />
+  <String key="style: hint"                      value="Cambia lo sfondo, i tasti e i gruppi di stile. Un tasto con un colore proprio lo mantiene." />
+  <String key="tip: Style"                       value="Scegliere uno stile pronto. Lo sfondo e i gruppi di stile si possono ancora adattare in seguito." />
+  <String key="style: ready-made" value="Stile pronto" />
+  <String key="style: adapted" value="{0} (adattato)" />
+  <String key="style: per kind" value="Per tipo di tasto" />
+  <String key="style: groups hint" value="Colori e carattere per tipo di tasto, come le vocali e le cifre." />
+  <String key="style: labels" value="Etichette" />
+  <String key="Edit group…" value="&amp;Modifica gruppo…" />
+  <String key="key: only this" value="Solo questo tasto" />
+  <String key="group: key has none" value="Questo tasto ha un aspetto proprio e non segue alcun gruppo di stile." />
+  <String key="group: used by" value="Vale per {0} tasti." />
+  <String key="group: used by one" value="Vale per 1 tasto." />
+  <String key="group: used by none" value="Nessun tasto usa questo gruppo di stile." />
+  <String key="group: base hint" value="La base: ciò che un altro gruppo di stile non imposta viene da qui." />
+  <String key="group name: standard"             value="Tutti i tasti (base)" />
   <String key="group default: prediction"        value="Previsione delle parole" />
   <String key="group default: function-keys"     value="Tasti funzione" />
   <String key="group default: numbers"           value="Numeri" />
@@ -335,17 +361,17 @@
   <String key="Name"                             value="&amp;Nome" />
   <String key="(inherit)"                        value="(eredita)" />
   <String key="0 = auto / inherit"               value="0 = auto / eredita" />
-  <String key="(inherit standard)"               value="(standard)" />
-  <String key="-1 = inherit standard"            value="-1 = eredita dallo standard" />
-  <String key="Clear (inherit standard)"         value="Cancella (eredita dallo standard)" />
-  <String key="Inherit from standard"            value="Eredita dallo standard" />
+  <String key="(inherit standard)"               value="(come la base)" />
+  <String key="-1 = inherit standard"            value="-1 = come la base" />
+  <String key="Clear (inherit standard)"         value="Cancella (come la base)" />
+  <String key="Inherit from standard"            value="Eredita dalla base" />
   <String key="Inherit"                          value="Eredita" />
   <String key="Import..."                        value="Importa..." />
   <String key="inherited"                        value="ereditato" />
   <String key="(none / auto)"                    value="(nessuno / auto)" />
   <String key="Clear"                            value="Cancella" />
   <String key="Delete Group"                     value="Elimina il gruppo di stile" />
-  <String key="Delete group msg"                 value="Eliminare il gruppo di stile «{0}»?&#10;&#10;I tasti assegnati a questo gruppo di stile torneranno allo stile globale." />
+  <String key="Delete group msg"                 value="Eliminare il gruppo di stile «{0}»?&#10;&#10;I suoi tasti non avranno più un gruppo di stile e avranno l’aspetto della base (tutti i tasti)." />
   <String key="New Group"                        value="Nuovo gruppo di stile" />
   <String key="Import Groups"                    value="Importa gruppi di stile" />
   <String key="Select a layout file to import groups from" value="Selezionare un file di layout da cui importare i gruppi di stile" />
@@ -361,7 +387,7 @@
   <String key="Add"                              value="Aggiungi" />
   <String key="Name 'standard' is reserved."     value="Il nome «standard» è riservato." />
   <String key="A group with this name already exists." value="Esiste già un gruppo di stile con questo nome." />
-  <String key="Update standard group style"      value="Aggiorna lo stile del gruppo di stile standard" />
+  <String key="Update standard group style"      value="Aggiorna la base (tutti i tasti)" />
   <String key="Protected"                        value="Protetto" />
   <String key="tip: New"                         value="Crea un nuovo layout di tastiera con la procedura guidata" />
   <String key="tb: New"                          value="Nuovo" />
@@ -385,7 +411,7 @@
   <String key="Info"                             value="I&amp;nfo" />
   <String key="Export as text…"                  value="Salva come testo…" />
   <String key="tip: Export as text"              value="Salva i tasti di questa tastiera come semplice file di testo: una riga per fila, una parola per tasto. Si può modificare a mano e incollare nella procedura guidata Nuova tastiera. Colori, gruppi e impostazioni non ne fanno parte." />
-  <String key="info: language hint"              value="Questi testi sono nella lingua della tastiera (Generale › Lingua della tastiera). Scegliere lì un’altra lingua per scrivere i testi anche in quella lingua." />
+  <String key="info: language hint"              value="Questi testi sono nella lingua della tastiera (Lingua › Lingua della tastiera). Scegliere lì un’altra lingua per scrivere i testi anche in quella lingua." />
   <String key="info: Program"                    value="Programma" />
   <String key="info: version"                    value="Editable On-Screen Keyboard, versione {0}" />
   <String key="Reset"                            value="Ripristina" />
@@ -499,7 +525,7 @@
   <String key="wp: tip remember"                 value="Impara le parole e le coppie di parole che si digitano, così le parole usate spesso vengono suggerite prima. Si può disattivare in qualsiasi momento per la privacy." />
   <String key="wp: learning on"                  value="ricorda le parole" />
   <String key="wp: learning off"                 value="non ricorda le parole" />
-  <String key="wp: Database"                     value="Database" />
+  <String key="wp: Database"                     value="Elenco di parole" />
   <String key="wp: Auto"                         value="(auto)" />
   <String key="wp: Export…"                      value="Esporta…" />
   <String key="wp: Export learned words"         value="Esporta le parole apprese" />
@@ -527,9 +553,9 @@
   <String key="wp: import wrong language"        value="Queste parole sono state apprese per la lingua «{0}», ma questo database è per «{1}»." />
   <String key="wp: import target corrupt"        value="Non è stato possibile leggere le parole apprese su questo PC, quindi non è stato aggiunto nulla." />
   <String key="wp: words"                        value="parole" />
-  <String key="wp: No database loaded"           value="Nessun database caricato" />
+  <String key="wp: No database loaded"           value="Nessun elenco di parole caricato" />
   <String key="wp: Export failed"                value="Esportazione non riuscita:" />
-  <String key="wp: tip database"                 value="Scegliere il database delle parole per questa tastiera." />
+  <String key="wp: tip database"                 value="Scegliere l’elenco di parole per questa tastiera." />
   <String key="wp: tip export"                   value="Esporta le parole apprese in un’altra posizione (backup o trasferimento su un altro PC)." />
   <String key="wp: Candidates"                   value="Candidati" />
   <String key="wp: Promote"                      value="Promuovi" />

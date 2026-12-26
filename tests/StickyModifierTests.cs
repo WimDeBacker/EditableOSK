@@ -87,8 +87,8 @@ namespace OnScreenKeyboard
             }
             finally { Lang.Load(was); }
 
-            // The check box in the Keyboard Editor carries that tooltip (so the words reach the user).
-            using var f = KeyboardEditor();
+            // The check box in Personal settings carries that tooltip (so the words reach the user).
+            using var f = PersonalEditor();
             var tips = (System.Collections.IList)typeof(FluentDialogBase).GetField("_transTooltips", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(f);
             bool found = false;
             foreach (var t in tips)

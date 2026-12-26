@@ -1,4 +1,4 @@
-// LearnedWordsDialog.cs — Edit Keyboard › Word prediction › Learned words…: the words word prediction learned from the person's typing, with how
+// LearnedWordsDialog.cs — Personal settings › Word prediction › Learned words…: the words word prediction learned from the person's typing, with how
 // often each was used, and Remove. A word the program added itself is forgotten completely; a word of the base list only gets its use back
 // to 0 (WordDatabase.ForgetWord). Removing acts at once, like Promote and Reject of the candidates; there is nothing to apply or cancel.
 // A removed word typed again is learned again from the start (decision of the owner, 2026-12-20: no list of words never to learn).

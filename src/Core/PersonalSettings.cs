@@ -51,28 +51,6 @@ namespace OnScreenKeyboard
             WordLearningEnabled = meta.WordLearningEnabled,
         };
 
-        /// <summary>Puts the personal-only values into <paramref name="meta"/> and <paramref name="window"/> (what Edit Keyboard shows and edits).</summary>
-        internal void CopyTo(LayoutMeta meta, WindowState window)
-        {
-            meta.StickyModifiers     = StickyModifiers;
-            meta.HoldToEdit          = HoldToEdit;
-            meta.SlowKeysMs          = SlowKeysMs;
-            meta.DwellMs             = DwellMs;
-            meta.ShowTimingAnimation = ShowTimingAnimation;
-            meta.WordLearningEnabled = WordLearningEnabled;
-            window.AlwaysOnTop       = AlwaysOnTop;
-            window.HideTitlebar      = HideTitlebar;
-        }
-
-        /// <summary>These settings with the personal-only values of <paramref name="meta"/> and <paramref name="window"/> (the two overrides are kept).</summary>
-        internal PersonalSettings With(LayoutMeta meta, WindowState window)
-        {
-            var p = From(meta, window);
-            p.CornerLabels = CornerLabels;
-            p.Opacity      = Opacity;
-            return p;
-        }
-
         internal bool SameAs(PersonalSettings o) =>
             o != null && StickyModifiers == o.StickyModifiers && HoldToEdit == o.HoldToEdit && SlowKeysMs == o.SlowKeysMs && DwellMs == o.DwellMs
             && ShowTimingAnimation == o.ShowTimingAnimation && AlwaysOnTop == o.AlwaysOnTop && HideTitlebar == o.HideTitlebar

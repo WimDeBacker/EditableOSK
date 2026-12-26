@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="32" height="32">
+  <!-- stick figure with the gear of keyboardSettings.svg -->
+  <g fill="none" stroke="#1a1a1c" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="8" cy="4.6" r="2.4"/>
+    <path d="M8 7v7"/>
+    <path d="M3 10h10"/>
+    <path d="M8 14l-3.6 7"/>
+    <path d="M8 14l2.8 6.2"/>
+    <g stroke="#2b7ec9" stroke-width="2.4">
+      <circle cx="18" cy="17" r="3.3"/>
+      <path d="M18 12v1.7"/>
+      <path d="M18 20.3V22"/>
+      <path d="M13 17h1.7"/>
+      <path d="M21.3 17H23"/>
+      <path d="M14.54 13.41l1.2 1.2"/>
+      <path d="M20.39 19.33l1.2 1.2"/>
+      <path d="M21.53 13.41l-1.2 1.2"/>
+      <path d="M15.63 19.33l-1.2 1.2"/>
+    </g>
+  </g>
+</svg>

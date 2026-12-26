@@ -61,7 +61,7 @@
   <String key="tip: Color swatch"          value="Cliquer pour ouvrir le sélecteur de couleurs" />
   <String key="tip: Hex color"             value="Saisir une couleur hexadécimale (#RRGGBB)" />
   <String key="tip: Font size"             value="0 = ajustement automatique à la touche" />
-  <String key="tip: Border thickness"      value="−1 = épaisseur du groupe de style Standard  |  0 = aucune bordure" />
+  <String key="tip: Border thickness"      value="−1 = épaisseur de la base (toutes les touches)  |  0 = aucune bordure" />
   <String key="tip: Key width"             value="Largeur relative  (p. ex. 1 = normale,  1,5 = 50 % plus large)" />
   <String key="tip: Row span"              value="1 = hauteur normale  |  2 = double hauteur (dernière touche de la colonne uniquement)" />
   <String key="tip: Record"                value="Capturer une touche ou un raccourci" />
@@ -99,7 +99,7 @@
   <String key="tb: Undo"      value="Annuler" />
   <String key="tb: Redo"      value="Rétablir" />
   <String key="tb: Edit"      value="Modifier" />
-  <String key="tb: Keyboard"  value="Réglages" />
+  <String key="tb: Keyboard"  value="Clavier" />
   <String key="tb: Exit"      value="Quitter" />
   <String key="tb: Edit key"  value="Modif. touche" />
   <String key="tb: Remove"    value="Effacer" />
@@ -172,7 +172,21 @@
   <String key="Preview"           value="Aperçu" />
 
   <!-- Keyboard editor -->
-  <String key="Edit Keyboard"      value="Modifier le clavier" />
+  <String key="Personal settings"  value="Paramètres personnels" />
+  <String key="Keyboard settings"  value="Paramètres du clavier" />
+  <String key="tb: Personal"       value="Personnel" />
+  <String key="tip: Personal settings" value="Paramètres personnels : les mêmes pour tous les claviers" />
+  <String key="tab: Typing"        value="Saisie" />
+  <String key="pers: goes first"   value="Prioritaire sur tous les claviers" />
+  <String key="pers: as the keyboard" value="Comme le clavier" />
+  <String key="pers: show"         value="Afficher" />
+  <String key="pers: hide"         value="Masquer" />
+  <String key="pers: own value"    value="Ma propre valeur" />
+  <String key="pers: corner labels" value="Étiquettes Shift et AltGr" />
+  <String key="tip: pers corner labels" value="Les petites étiquettes dans les coins des touches. « Comme le clavier » suit le réglage de chaque clavier." />
+  <String key="tip: pers opacity"  value="« Comme le clavier » suit la transparence de chaque clavier ; votre propre valeur vaut pour tous les claviers." />
+  <String key="pers: hint"         value="Votre réglage personnel est prioritaire : {0}" />
+  <String key="wp: list of keyboard" value="Liste de mots du clavier ouvert : {0}" />
   <String key="Language"           value="Langue" />
   <String key="Layout file"        value="Fichier de disposition" />
   <String key="Window"             value="Fenêtre" />
@@ -223,10 +237,22 @@
   <String key="layouts: other"                   value="Autre fichier…" />
   <String key="layouts: open"                    value="Ouvrir" />
   <String key="layouts: none"                    value="Aucun clavier fourni n’a été trouvé." />
-  <String key="style: keep current"              value="(conserver le style actuel)" />
-  <String key="style: hint"                      value="Donne au clavier les couleurs d’un style standard : l’arrière-plan, les touches et les groupes de style. Une touche qui a sa propre couleur la conserve." />
-  <String key="tip: Style"                       value="Choisissez l’un des styles standard de l’assistant Nouveau clavier. Il est appliqué avec Appliquer." />
-  <String key="group name: standard"             value="Standard" />
+  <String key="style: keep current"              value="(style actuel)" />
+  <String key="style: hint"                      value="Il change l’arrière-plan, les touches et les groupes de style. Une touche qui a sa propre couleur la conserve." />
+  <String key="tip: Style"                       value="Choisissez un style prêt à l’emploi. Vous pouvez ensuite encore adapter l’arrière-plan et les groupes de style." />
+  <String key="style: ready-made" value="Style prêt à l’emploi" />
+  <String key="style: adapted" value="{0} (adapté)" />
+  <String key="style: per kind" value="Par type de touche" />
+  <String key="style: groups hint" value="Couleurs et police par type de touche, comme les voyelles et les chiffres." />
+  <String key="style: labels" value="Étiquettes" />
+  <String key="Edit group…" value="&amp;Modifier le groupe…" />
+  <String key="key: only this" value="Cette touche seulement" />
+  <String key="group: key has none" value="Cette touche a sa propre apparence et ne suit aucun groupe de style." />
+  <String key="group: used by" value="S’applique à {0} touches." />
+  <String key="group: used by one" value="S’applique à 1 touche." />
+  <String key="group: used by none" value="Aucune touche n’utilise ce groupe de style." />
+  <String key="group: base hint" value="La base : ce qu’un autre groupe de style ne définit pas vient d’ici." />
+  <String key="group name: standard"             value="Toutes les touches (base)" />
   <String key="group default: prediction"        value="Prédiction de mots" />
   <String key="group default: function-keys"     value="Touches de fonction" />
   <String key="group default: numbers"           value="Chiffres" />
@@ -335,17 +361,17 @@
   <String key="Name"                             value="&amp;Nom" />
   <String key="(inherit)"                        value="(hériter)" />
   <String key="0 = auto / inherit"               value="0 = auto / hériter" />
-  <String key="(inherit standard)"               value="(standard)" />
-  <String key="-1 = inherit standard"            value="-1 = hériter du standard" />
-  <String key="Clear (inherit standard)"         value="Effacer (hériter du standard)" />
-  <String key="Inherit from standard"            value="Hériter du standard" />
+  <String key="(inherit standard)"               value="(comme la base)" />
+  <String key="-1 = inherit standard"            value="-1 = comme la base" />
+  <String key="Clear (inherit standard)"         value="Effacer (comme la base)" />
+  <String key="Inherit from standard"            value="Hériter de la base" />
   <String key="Inherit"                          value="Hériter" />
   <String key="Import..."                        value="Importer..." />
   <String key="inherited"                        value="hérité" />
   <String key="(none / auto)"                    value="(aucun / auto)" />
   <String key="Clear"                            value="Effacer" />
   <String key="Delete Group"                     value="Supprimer le groupe de style" />
-  <String key="Delete group msg"                 value="Supprimer le groupe de style « {0} » ?&#10;&#10;Les touches assignées à ce groupe de style reviendront au style global." />
+  <String key="Delete group msg"                 value="Supprimer le groupe de style « {0} » ?&#10;&#10;Ses touches n’auront plus de groupe de style et prendront l’apparence de la base (toutes les touches)." />
   <String key="New Group"                        value="Nouveau groupe de style" />
   <String key="Import Groups"                    value="Importer des groupes de style" />
   <String key="Select a layout file to import groups from" value="Sélectionner le fichier de disposition d’où importer des groupes de style" />
@@ -361,7 +387,7 @@
   <String key="Add"                              value="Ajouter" />
   <String key="Name 'standard' is reserved."     value="Le nom « standard » est réservé." />
   <String key="A group with this name already exists." value="Un groupe de style portant ce nom existe déjà." />
-  <String key="Update standard group style"      value="Mettre à jour le style du groupe de style standard" />
+  <String key="Update standard group style"      value="Mettre à jour la base (toutes les touches)" />
   <String key="Protected"                        value="Protégé" />
   <String key="tip: New"                         value="Créer une nouvelle disposition de clavier avec l’assistant" />
   <String key="tb: New"                          value="Nouveau" />
@@ -385,7 +411,7 @@
   <String key="Info"                             value="I&amp;nfos" />
   <String key="Export as text…"                  value="Enregistrer en texte…" />
   <String key="tip: Export as text"              value="Enregistre les touches de ce clavier dans un simple fichier texte : une ligne par rangée, un mot par touche. Vous pouvez le modifier à la main et le coller dans l’assistant Nouveau clavier. Les couleurs, les groupes et les paramètres n’y figurent pas." />
-  <String key="info: language hint"              value="Ces textes sont dans la langue du clavier (Général › Langue du clavier). Choisissez-y une autre langue pour écrire aussi les textes dans cette langue." />
+  <String key="info: language hint"              value="Ces textes sont dans la langue du clavier (Langue › Langue du clavier). Choisissez-y une autre langue pour écrire aussi les textes dans cette langue." />
   <String key="info: Program"                    value="Programme" />
   <String key="info: version"                    value="Editable On-Screen Keyboard, version {0}" />
   <String key="Reset"                            value="Réinitialiser" />
@@ -499,7 +525,7 @@
   <String key="wp: tip remember"                 value="Apprend les mots et les paires de mots que vous saisissez, afin que les mots fréquents soient proposés plus tôt. Désactivable à tout moment pour préserver la confidentialité." />
   <String key="wp: learning on"                  value="mémorise les mots" />
   <String key="wp: learning off"                 value="ne mémorise pas les mots" />
-  <String key="wp: Database"                     value="Base de données" />
+  <String key="wp: Database"                     value="Liste de mots" />
   <String key="wp: Auto"                         value="(auto)" />
   <String key="wp: Export…"                      value="Exporter…" />
   <String key="wp: Export learned words"         value="Exporter les mots appris" />
@@ -527,9 +553,9 @@
   <String key="wp: import wrong language"        value="Ces mots ont été appris pour la langue « {0} », mais cette base de données est destinée à « {1} »." />
   <String key="wp: import target corrupt"        value="Les mots appris sur cet ordinateur n’ont pas pu être lus ; rien n’a donc été ajouté." />
   <String key="wp: words"                        value="mots" />
-  <String key="wp: No database loaded"           value="Aucune base de données chargée" />
+  <String key="wp: No database loaded"           value="Aucune liste de mots chargée" />
   <String key="wp: Export failed"                value="Échec de l’exportation :" />
-  <String key="wp: tip database"                 value="Choisissez la base de mots de ce clavier." />
+  <String key="wp: tip database"                 value="Choisissez la liste de mots de ce clavier." />
   <String key="wp: tip export"                   value="Exporte les mots appris vers un autre emplacement (sauvegarde ou transfert vers un autre ordinateur)." />
   <String key="wp: Candidates"                   value="Candidats" />
   <String key="wp: Promote"                      value="Ajouter" />

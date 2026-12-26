@@ -310,6 +310,12 @@ namespace OnScreenKeyboard
         public bool HasNavFocus { get; set; } = false;
 
         /// <summary>
+        /// Shows the icon without the words, for a narrow toolbar. <see cref="Control.Text"/> stays the name of the button for a screen reader.
+        /// </summary>
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public bool IconOnly { get; set; }
+
+        /// <summary>
         /// When <c>true</c> all <see cref="ToolbarButton"/> instances paint in light-theme
         /// mode (dark icons on a light background).  Set this before calling
         /// <see cref="Control.Invalidate"/> on all toolbar buttons to switch themes at runtime.
@@ -380,9 +386,11 @@ namespace OnScreenKeyboard
         protected override void OnPaint(PaintEventArgs e)
         {
             Color parentBg = Parent?.BackColor ?? (IsLightTheme ? Fluent.BgPage : Fluent.DarkBg);
-            FluentPainter.PaintDark(e.Graphics, ClientRectangle, Text, IconGlyph, IconImage,
+            FluentPainter.PaintDark(e.Graphics, ClientRectangle, IconOnly ? "" : Text, IconGlyph, IconImage,
                 Font, IsActive, _hovered, _pressed, Enabled, Fluent.RadiusBtn, parentBg,
                 IsLightTheme);
+            if (IconOnly && IconImage != null && SystemInformation.HighContrast)       // high contrast paints the words only: without them, the icon
+                e.Graphics.DrawImage(IconImage, (Width - IconImage.Width) / 2, (Height - IconImage.Height) / 2, IconImage.Width, IconImage.Height);
 
             // Keyboard-navigation focus ring — drawn when this button is the current
             // keyboard-nav target inside the toolbar (HasNavFocus is set by KeyboardForm).
@@ -753,10 +761,12 @@ namespace OnScreenKeyboard
             {
                 // Bitmap icon: draw scaled and centred in the upper portion of the button,
                 // with the text label in the fixed 16-px strip at the bottom.
-                int iconH = r.Height - 18;   // leave 18 px for the label strip
+                bool alone = string.IsNullOrEmpty(text);                 // no words: in the middle, at its own size
+                int iconH = alone ? r.Height - 2 : r.Height - 18;        // else leave 18 px for the label strip
                 float scale = Math.Min(
                     (float)(r.Width - 4) / iconImage.Width,
                     (float)(iconH  - 4) / iconImage.Height);
+                if (alone) scale = Math.Min(scale, 1f);
                 int drawW = Math.Max(1, (int)(iconImage.Width  * scale));
                 int drawH = Math.Max(1, (int)(iconImage.Height * scale));
                 int drawX = (r.Width - drawW) / 2;

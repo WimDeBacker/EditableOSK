@@ -137,8 +137,8 @@ namespace OnScreenKeyboard
             var imported = new List<KeyGroup> { new KeyGroup { Name = "standard" }, new KeyGroup { Name = "Klinkers" }, new KeyGroup { Name = "Pijlen" } };
             var existing = new HashSet<string>(SampleGroups().Select(g => g.Name), StringComparer.OrdinalIgnoreCase);
 
-            CheckDialogGuards("GroupEditor (a group that inherits)", () => new GroupEditorForm(SampleGroups(), "Klinkers"));
-            CheckDialogGuards("GroupEditor (standard group)", () => new GroupEditorForm(SampleGroups(), SettingsManager.StandardGroupName));
+            CheckDialogGuards("GroupEditor (a group that inherits)", () => new GroupEditorForm(SampleGroups(), "Klinkers", new[] { "Klinkers", "Klinkers", "Cijfers" }));
+            CheckDialogGuards("GroupEditor (standard group)", () => new GroupEditorForm(SampleGroups(), SettingsManager.StandardGroupName, new[] { "Klinkers" }));
             CheckDialogGuards("GroupEditor (no groups)", () => new GroupEditorForm(new List<KeyGroup>()));
             CheckDialogGuards("NameDialog", () => new NameDialog(Lang.T("New Group"), n => null));
             CheckDialogGuards("ImportDialog", () => new ImportDialog(imported, existing));
@@ -295,7 +295,7 @@ namespace OnScreenKeyboard
                 Application.DoEvents();
                 Assert(Font(f).Items[0].Text == Lang.T("(inherit standard)") && Font(f).Items[0].Text != "(inherit standard)", "Dutch: the font placeholder is translated");
                 Assert(Chip(f, "_chipFont").InheritText == Lang.T("Inherit from standard") && Chip(f, "_chipFont").InheritText != "Inherit from standard", "Dutch: the flyout's inherit text is translated");
-                Assert(Chk(f, "_chkBorderInherit").Text == "Overnemen" && Chk(f, "_chkBorderInherit").AccessibleName == "Standaard overnemen",
+                Assert(Chk(f, "_chkBorderInherit").Text == "Overnemen" && Chk(f, "_chkBorderInherit").AccessibleName == "Overnemen van de basis",
                     "Dutch: the border's inherit check box is translated (short text, full accessible name)");
             }
             finally { Lang.Load("en"); }

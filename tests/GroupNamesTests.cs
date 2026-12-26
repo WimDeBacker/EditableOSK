@@ -36,9 +36,9 @@ namespace OnScreenKeyboard
             try
             {
                 Lang.Load("nl");
-                Assert(GroupNames.Display(new KeyGroup { Name = SettingsManager.StandardGroupName }) == "Standaard", "the standard group without names is shown as 'Standaard' in Dutch");
+                Assert(GroupNames.Display(new KeyGroup { Name = SettingsManager.StandardGroupName }) == "Alle toetsen (basis)", "the standard group without names is shown as 'Alle toetsen (basis)' in Dutch");
                 Lang.Load("en");
-                Assert(GroupNames.Display(new KeyGroup { Name = SettingsManager.StandardGroupName }) == "Standard", "…and 'Standard' in English");
+                Assert(GroupNames.Display(new KeyGroup { Name = SettingsManager.StandardGroupName }) == "All keys (base)", "…and 'All keys (base)' in English");
             }
             finally { Lang.Load(was); }
 

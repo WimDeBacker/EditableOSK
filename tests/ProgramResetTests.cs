@@ -112,8 +112,8 @@ namespace OnScreenKeyboard
                 Assert(d.DialogResult == DialogResult.Cancel && !d.ForgetLearnedWords, "reset dialog: Cancel closes with Cancel");
             }
 
-            Section("Reset — the button in Edit Keyboard › Info");
-            using (var f = KeyboardEditor())
+            Section("Reset — the button in Personal settings › Info");
+            using (var f = PersonalEditor())
             {
                 DevGallery.Show(f);
                 Assert(!f.ResetRequested, "Info: a reset is not requested by default");

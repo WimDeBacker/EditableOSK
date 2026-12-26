@@ -1,4 +1,4 @@
-﻿// DevGallery.cs — developer tool for checking the dialogs by eye.
+// DevGallery.cs — developer tool for checking the dialogs by eye.
 //
 //   DevGallery      "OnScreenKeyboard.exe --gallery <folder>" opens the dialogs in English, Dutch
 //                   and a pseudo-localised language (every string 40 % longer) and saves a PNG of
@@ -41,6 +41,7 @@ namespace OnScreenKeyboard
                     SaveKeyboardEditor(outDir, tag);
                     SaveWizard(outDir, tag);
                     SaveNarrow(outDir, tag);
+                    SaveToolbar(outDir, tag);
                 }
             }
             finally { Lang.PseudoExpansion = 0; Lang.Load("en"); }
@@ -72,6 +73,8 @@ namespace OnScreenKeyboard
             bool wasLight = ToolbarButton.IsLightTheme;
             var groups = new List<KeyGroup> { new KeyGroup { Name = SettingsManager.StandardGroupName }, new KeyGroup { Name = "Klinkers" } };
             var props = new KeyProps("Ctrl+c", "^c", "A", "layout:azerty.kbl", "€", "€");
+            var grouped = props.Clone(); grouped.GroupName = "Klinkers";
+            var others = new[] { "Klinkers", "Klinkers", "" };
             try
             {
                 foreach (bool light in new[] { true, false })
@@ -96,9 +99,14 @@ namespace OnScreenKeyboard
                     Save(d, Path.Combine(outDir, $"keyeditor_real_appearance_{theme}_{tag}.png"));
 
                     // A narrow screen (480 design px: a small tablet, or 200 % scaling on a laptop): the Action row takes two lines.
-                    using (var n = new KeyEditorForm(props, null, groups: groups, layoutDir: AppDomain.CurrentDomain.BaseDirectory))
+                    using (var n = new KeyEditorForm(grouped, null, groups: groups, layoutDir: AppDomain.CurrentDomain.BaseDirectory, otherKeyGroups: others))
                     {
                         Show(n);
+                        n.SectionBarAccess.Select(1, focus: false);
+                        Application.DoEvents();
+                        n.PerformLayout();
+                        Save(n, Path.Combine(outDir, $"keyeditor_real_grouped_{theme}_{tag}.png"));
+                        n.SectionBarAccess.Select(0, focus: false);
                         n.MinimumSize = Size.Empty;
                         n.ClientSize = new Size(480, n.ClientSize.Height);
                         Application.DoEvents();
@@ -145,7 +153,7 @@ namespace OnScreenKeyboard
                 {
                     ToolbarButton.IsLightTheme = light;
                     string theme = light ? "light" : "dark";
-                    using (var d = new GroupEditorForm(groups, "Klinkers"))
+                    using (var d = new GroupEditorForm(groups, "Klinkers", new[] { "Klinkers", "Klinkers" }))
                     {
                         Show(d);
                         Save(d, Path.Combine(outDir, $"groupeditor_real_{theme}_{tag}.png"));
@@ -160,7 +168,7 @@ namespace OnScreenKeyboard
                         SaveWithPopup(d, font, Path.Combine(outDir, $"groupeditor_real_font_{theme}_{tag}.png"));
                         font.Close();
                     }
-                    using (var d = new GroupEditorForm(groups, SettingsManager.StandardGroupName))
+                    using (var d = new GroupEditorForm(groups, SettingsManager.StandardGroupName, new[] { "Klinkers" }))
                     {
                         Show(d);
                         Save(d, Path.Combine(outDir, $"groupeditor_real_standard_{theme}_{tag}.png"));
@@ -222,7 +230,7 @@ namespace OnScreenKeyboard
             finally { ToolbarButton.IsLightTheme = wasLight; }
         }
 
-        /// <summary>The new Keyboard Editor: its three sections, in both themes (with fake word-database data, so no real file is needed).</summary>
+        /// <summary>Keyboard settings and Personal settings: every section, in both themes (with fake word-database data, so no real file is needed).</summary>
         private static void SaveKeyboardEditor(string outDir, string tag)
         {
             bool wasLight = ToolbarButton.IsLightTheme;
@@ -233,25 +241,68 @@ namespace OnScreenKeyboard
                 IsLoaded       = () => true, LoadedLanguage = () => "nl", WordCount = () => 52431,
                 FileExists     = p => true,
             };
-            var meta = new LayoutMeta { StickyModifiers = true, SlowKeysMs = 300, WordDatabase = "worddb_NL.wfq", Language = Lang.CurrentCode };
+            var meta = new LayoutMeta { WordDatabase = "worddb_NL.wfq", Language = Lang.CurrentCode };
             try
             {
                 foreach (bool light in new[] { true, false })
                 {
                     ToolbarButton.IsLightTheme = light;
                     string theme = light ? "light" : "dark";
-                    using var d = new KeyboardEditorForm(new VisualTheme(), new WindowState(), meta, null, null, backend);
-                    Show(d);
-                    for (int i = 0; i < d.SectionBarAccess.Count; i++)
+                    using var keyboard = new KeyboardEditorForm(new VisualTheme(), new WindowState(), meta, null, null, backend);
+                    using var personal = new PersonalSettingsForm(new PersonalSettings { SlowKeysMs = 300, Opacity = 0.8 }, meta, 1.0, backend);
+                    foreach (var (d, name) in new (FluentDialogBase, string)[] { (keyboard, "keyboardeditor2"), (personal, "personal") })
                     {
-                        d.SectionBarAccess.Select(i, focus: false);
-                        Application.DoEvents();
-                        d.PerformLayout();
-                        Save(d, Path.Combine(outDir, $"keyboardeditor2_{i + 1}_{theme}_{tag}.png"));
+                        Show(d);
+                        for (int i = 0; i < d.SectionBarAccess.Count; i++)
+                        {
+                            d.SectionBarAccess.Select(i, focus: false);
+                            Application.DoEvents();
+                            d.PerformLayout();
+                            Save(d, Path.Combine(outDir, $"{name}_{i + 1}_{theme}_{tag}.png"));
+                        }
                     }
                 }
             }
             finally { ToolbarButton.IsLightTheme = wasLight; }
+        }
+
+        /// <summary>The keyboard in Edit mode at four widths: its toolbars. In a folder of its own, so no file of the person is read or written.</summary>
+        private static void SaveToolbar(string outDir, string tag)
+        {
+            if (tag == "pseudo") return;
+            string work = Path.Combine(Path.GetTempPath(), "osk_gallery_" + Guid.NewGuid().ToString("N"));
+            string savedData = UserData.DirectoryOverride, savedReady = UserData.ReadyMadeFolderOverride, savedLang = Lang.CurrentCode;
+            bool wasLight = ToolbarButton.IsLightTheme;
+            try
+            {
+                Directory.CreateDirectory(work);
+                UserData.ReadyMadeFolderOverride = work;
+                UserData.DirectoryOverride = Path.Combine(work, "data"); UserSettings.Reset();
+                KeyboardForm.WordDatabaseDisabledForTest = true;
+                foreach (int width in new[] { 1050, 750, 485, 400 })
+                {
+                    string file = Path.Combine(work, $"w{width}.kbl");
+                    SettingsManager.SaveSettings(KeyLayout.BuildDefaultQwerty(), new VisualTheme(), new WindowState { WindowWidth = width, WindowHeight = 300 }, new LayoutMeta(), file);
+                    using var f = new KeyboardForm(file);
+                    Lang.Load(savedLang);
+                    Show(f);
+                    var mode = typeof(KeyboardForm).GetMethod("SetMode", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                    mode.Invoke(f, new[] { Enum.Parse(mode.GetParameters()[0].ParameterType, "Edit") });
+                    Application.DoEvents();
+                    Save(f, Path.Combine(outDir, $"toolbar_{width}_{tag}.png"));
+                    f.Close();
+                }
+            }
+            finally
+            {
+                SendKeysHelper.SetUiControl(null);
+                KeyboardForm.WordDatabaseDisabledForTest = false;
+                ToolbarButton.IsLightTheme = wasLight;
+                UserData.ReadyMadeFolderOverride = savedReady;
+                UserData.DirectoryOverride = savedData; UserSettings.Reset();
+                Lang.Load(savedLang);
+                try { Directory.Delete(work, true); } catch { }
+            }
         }
 
         /// <summary>Every dialog at 480 design pixels (a small tablet, or 200 % scaling on a laptop): one picture per section, English and Dutch.</summary>
@@ -261,8 +312,9 @@ namespace OnScreenKeyboard
             var groups = new List<KeyGroup> { new KeyGroup { Name = SettingsManager.StandardGroupName }, new KeyGroup { Name = "Klinkers" } };
             var dialogs = new (string Name, Func<FluentDialogBase> Make)[]
             {
-                ("groupeditor",    () => new GroupEditorForm(groups, "Klinkers")),
-                ("keyboardeditor", () => new KeyboardEditorForm(new VisualTheme(), new WindowState(), new LayoutMeta { StickyModifiers = true, SlowKeysMs = 300 }, null)),
+                ("groupeditor",    () => new GroupEditorForm(groups, SettingsManager.StandardGroupName, new[] { "Klinkers" })),
+                ("keyboardeditor", () => new KeyboardEditorForm(new VisualTheme(), new WindowState(), new LayoutMeta(), null)),
+                ("personal",       () => new PersonalSettingsForm(new PersonalSettings { SlowKeysMs = 300, Opacity = 0.8 }, new LayoutMeta(), 1.0)),
                 ("wizard",         () => new NewKeyboardWizard()),
                 ("specialkeys",    () => new SpecialKeysDialog(tag == "nl")),
             };

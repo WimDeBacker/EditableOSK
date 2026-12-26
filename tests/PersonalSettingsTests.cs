@@ -86,6 +86,16 @@ namespace OnScreenKeyboard
                 typeof(KeyboardForm).GetMethod("AutoSave", Hidden).Invoke(f, null);
                 Assert(!Directory.Exists(UserData.KeyboardsFolder) || !Directory.GetFiles(UserData.KeyboardsFolder, "*.kbl").Any(),
                     "a change of the person's settings on a ready-made keyboard makes no copy");
+                using (var dlg = new PersonalSettingsForm(Priv<PersonalSettings>(f, "_personal"), Priv<LayoutMeta>(f, "_meta"), 1.0, FakeBackend()))
+                {
+                    bool undo = Priv<ToolbarButton>(f, "_btnUndo").Enabled;
+                    Priv<TouchCheckBox>(dlg, "_chkHideTitlebar").Checked = true;
+                    dlg.ApplyForTest();
+                    typeof(KeyboardForm).GetMethod("ApplyPersonal", Hidden).Invoke(f, new object[] { dlg });
+                    Assert(UserSettings.Personal.HideTitlebar && f.FormBorderStyle == System.Windows.Forms.FormBorderStyle.None, "Apply in Personal settings is stored and shows at once");
+                    Assert(Priv<string>(f, "_currentFilePath") == az && (!Directory.Exists(UserData.KeyboardsFolder) || !Directory.GetFiles(UserData.KeyboardsFolder, "*.kbl").Any())
+                           && !undo && !Priv<ToolbarButton>(f, "_btnUndo").Enabled, "…makes no copy of the ready-made keyboard and is no step of Undo");
+                }
                 typeof(KeyboardForm).GetMethod("ApplyLoadedSettings", Hidden).Invoke(f, new object[] { bz, true });     // as a layout key
                 var after = Priv<PersonalSettings>(f, "_personal");
                 Assert(Priv<string>(f, "_currentFilePath") == bz && !after.StickyModifiers && after.DwellMs == 1000 && after.SlowKeysMs == 0,

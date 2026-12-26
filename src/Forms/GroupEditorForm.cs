@@ -107,6 +107,30 @@ namespace OnScreenKeyboard
         private TouchCheckBox     _chkAutoSize, _chkBorderInherit;
         private ColorChip         _chipFont, _chipKey, _chipBorder;
         private KeyPreviewCard    _preview;
+        private Label             _lblUsage;                  // how many keys the selected group is used by, beside the preview
+
+        /// <summary>The group of every key of the keyboard; null when the caller does not say (then nothing is shown).</summary>
+        private readonly IReadOnlyList<string> _keyGroups;
+
+        /// <summary>
+        /// What a stylegroup does, in one line: the keys it is used by, or, for the standard group, that the others are based on it.
+        /// <paramref name="keyGroups"/> holds the group of every key.
+        /// </summary>
+        internal static string UsageText(string groupId, IReadOnlyList<string> keyGroups)
+        {
+            if (keyGroups == null) return "";
+            if (groupId == SettingsManager.StandardGroupName) return Lang.T("group: base hint");
+            int n = keyGroups.Count(k => k == groupId);
+            return n == 0 ? Lang.T("group: used by none") : n == 1 ? Lang.T("group: used by one") : string.Format(Lang.T("group: used by"), n);
+        }
+
+        /// <summary>The text beside the preview. A group that was renamed or added in this window counts the keys of the name it had when it opened.</summary>
+        private void UpdateUsage()
+        {
+            int idx = _lstGroups.SelectedIndex;
+            var g = idx >= 0 && idx < _groups.Count ? _groups[idx] : null;
+            _lblUsage.Text = g == null ? "" : UsageText(_origName.TryGetValue(g, out string orig) ? orig : g.Name == SettingsManager.StandardGroupName ? g.Name : "\0", _keyGroups);
+        }
 
         /// <summary>
         /// Set while the code itself fills the list or the detail controls. Change handlers that would
@@ -204,10 +228,12 @@ namespace OnScreenKeyboard
         /// </param>
         /// <param name="initialGroupName">
         /// When non-null the dialog pre-selects the group with this name instead of the first group
-        /// (used by "Edit standard group style…" to jump to the protected standard group).
+        /// (used by Edit Key, which opens the group of the key).
         /// </param>
-        public GroupEditorForm(List<KeyGroup> groups, string initialGroupName = null)
+        /// <param name="keyGroups">The group of every key of the keyboard, to say how many keys a group is used by; null: not said.</param>
+        public GroupEditorForm(List<KeyGroup> groups, string initialGroupName = null, IReadOnlyList<string> keyGroups = null)
         {
+            _keyGroups = keyGroups;
             // Deep-clone so cancelling truly discards all changes.
             _groups = groups.Select(g => g.Clone()).ToList();
             foreach (var g in _groups) _origName[g] = g.Name;          // to tell afterwards what was renamed and what was deleted
@@ -244,6 +270,7 @@ namespace OnScreenKeyboard
             _btnImport.Text = "&" + Lang.T("Import...");
             _btnAdd.AccessibleName = Lang.StripMnemonic(_btnAdd.Text);
             _chkBorderInherit.AccessibleName = Lang.T("Inherit from standard");
+            UpdateUsage();
             ApplyStandardProtections();                       // placeholder text of the font chooser and the inherit texts
             _loading = true;                                  // the names in the list follow the language of the screens
             for (int i = 0; i < _groups.Count && i < _lstGroups.Items.Count; i++) _lstGroups.Items[i] = GroupDisplayName(_groups[i]);
@@ -286,9 +313,22 @@ namespace OnScreenKeyboard
             col.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
             // The labelled preview: same card, same place as in the Key Editor (top right of the dialog).
+            // Left of it, in the room that is free there, how many keys the group is used by.
             _preview = new KeyPreviewCard { Anchor = AnchorStyles.Top | AnchorStyles.Right, Margin = new Padding(Touch.Gap, 0, 0, Touch.Gap) };
+            _lblUsage = Wrap(new Label
+            {
+                AutoSize = true, UseMnemonic = false, Font = Fluent.FontLabel, BackColor = Color.Transparent, ForeColor = Fluent.TextPrimary,
+                Anchor = AnchorStyles.Left, Margin = Padding.Empty,
+                MaximumSize = new Size(300, 0),                  // a long text wraps: on one line it would push the two columns under each other
+            }, reserveRight: 150);
+            var top = new TableLayoutPanel { ColumnCount = 2, RowCount = 1, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = Padding.Empty };
+            top.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            top.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            top.Controls.Add(_lblUsage, 0, 0);
+            top.Controls.Add(_preview, 1, 0);
             col.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            col.Controls.Add(_preview, 0, 0);
+            col.Controls.Add(top, 0, 0);
 
             col.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             col.Controls.Add(Heading(() => Lang.T("Style")), 0, 1);
@@ -568,6 +608,7 @@ namespace OnScreenKeyboard
 
             SetDetailEnabled(true);
             RefreshPreview();
+            UpdateUsage();
         }
 
         /// <summary>Shows a stored colour on a chip: an own colour as it is, an empty one as inherited (the standard group's colour).</summary>
@@ -596,6 +637,7 @@ namespace OnScreenKeyboard
             finally { _loading = false; }
             SetDetailEnabled(false);
             RefreshPreview();
+            _lblUsage.Text = "";
         }
 
         /// <summary>

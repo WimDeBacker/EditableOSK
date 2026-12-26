@@ -194,7 +194,7 @@ Type: files; Name: "{commonstartup}\{#AppName}.lnk"
 ; ── [Run] ────────────────────────────────────────────────────────────────────
 
 [Run]
-; Start with Windows (optional task): the program writes the entry itself, the same one as the check box under Edit Keyboard ›
+; Start with Windows (optional task): the program writes the entry itself, the same one as the check box under Personal settings ›
 ; General, for the user who started the installation (not for the account that gave the administrator rights).
 Filename: "{app}\{#AppExeName}"; Parameters: "--start-with-windows"; \
     Flags: runasoriginaluser; Tasks: startup

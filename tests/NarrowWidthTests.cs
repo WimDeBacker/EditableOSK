@@ -71,7 +71,7 @@ namespace OnScreenKeyboard
         {
             var groups = new List<KeyGroup> { new KeyGroup { Name = SettingsManager.StandardGroupName }, new KeyGroup { Name = "Klinkers" } };
             var props = new KeyProps("Ctrl+c", "^c", "A", "layout:azerty.kbl", "€", "€") { GroupName = "Klinkers" };
-            return new KeyEditorForm(props, null, groups: groups, layoutDir: AppDomain.CurrentDomain.BaseDirectory);
+            return new KeyEditorForm(props, null, groups: groups, layoutDir: AppDomain.CurrentDomain.BaseDirectory, otherKeyGroups: new[] { "Klinkers" });
         }
 
         /// <summary>
@@ -82,8 +82,9 @@ namespace OnScreenKeyboard
         private static (string Name, Func<FluentDialogBase> Make, int Normal, int Plus40, int Plus80)[] NarrowDialogs() => new (string, Func<FluentDialogBase>, int, int, int)[]
         {
             ("KeyEditorForm",      NarrowKeyEditor,                                          480, 520, 580),
-            ("GroupEditorForm",    () => new GroupEditorForm(SampleGroups(), "Klinkers"),    480, 530, 620),     // 530, was 520: the Name language row (2026-10-11)
+            ("GroupEditorForm",    () => new GroupEditorForm(SampleGroups(), "Klinkers", new[] { "Klinkers", "Klinkers" }),    480, 530, 620),     // 530, was 520: the Name language row (2026-10-11)
             ("KeyboardEditorForm", () => KeyboardEditor(),                                   480, 520, 560),     // 560, was 540: the Keyboard language row (2026-10-11)
+            ("PersonalSettingsForm", () => PersonalEditor(new PersonalSettings { SlowKeysMs = 300, Opacity = 0.8 }), 480, 520, 580),
             ("NewKeyboardWizard",  () => new NewKeyboardWizard(),                            480, 520, 0),
             ("SpecialKeysDialog",  () => new SpecialKeysDialog(false),                       480, 520, 0),
             ("LayoutPickerDialog", () => SampleLayoutPicker(), 480, 520, 0),

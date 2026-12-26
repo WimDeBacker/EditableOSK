@@ -256,8 +256,8 @@ namespace OnScreenKeyboard
             }
             finally { UserData.DirectoryOverride = saved; UserSettings.Reset(); try { Directory.Delete(dir2, true); } catch { } }
 
-            Section("Language rules — the French box in Edit Keyboard (Language)");
-            using (var f = new KeyboardEditorForm(new VisualTheme(), new WindowState(), new LayoutMeta { Language = "fr-BE" }, null))
+            Section("Language rules — the French box in Personal settings (Typing)");
+            using (var f = PersonalEditor(kb: new LayoutMeta { Language = "fr-BE" }))
             {
                 DevGallery.Show(f);
                 var chk = Priv<TouchCheckBox>(f, "_chkFrenchSpacing");
@@ -265,7 +265,7 @@ namespace OnScreenKeyboard
                 chk.Checked = false;
                 Assert(f.ApplyForTest() && f.ResultFrenchSpacingOn == false, "unticked: the result says off");
             }
-            using (var f = new KeyboardEditorForm(new VisualTheme(), new WindowState(), new LayoutMeta { Language = "nl" }, null))
+            using (var f = PersonalEditor(kb: new LayoutMeta { Language = "nl" }))
             {
                 DevGallery.Show(f);
                 var chk = Priv<TouchCheckBox>(f, "_chkFrenchSpacing");

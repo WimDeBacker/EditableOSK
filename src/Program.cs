@@ -119,7 +119,7 @@ namespace OnScreenKeyboard
             Application.ThreadException += (s, e) => LogError("UI thread", e.Exception);
             AppDomain.CurrentDomain.UnhandledException += (s, e) => LogError("unhandled", e.ExceptionObject as Exception);
 
-            // Started by a reset (Edit Keyboard › Info): wait until that process has ended, so two keyboards never run side by side.
+            // Started by a reset (Personal settings › Info): wait until that process has ended, so two keyboards never run side by side.
             // Nothing is taken over from the program folder then: a reset must really start from nothing.
             int afterReset = ProgramReset.ParseAfterReset(args);
             if (afterReset > 0) ProgramReset.WaitForEnd(afterReset);

@@ -153,7 +153,7 @@ namespace OnScreenKeyboard
                     "the last word removed: an empty list that says so, Remove is off");
             }
 
-            // ── The button in Edit Keyboard ──
+            // ── The button in Personal settings ──
             {
                 var be = FakeBackend();
                 var words = new List<(string Word, int Count, bool IsNew)> { ("bv", 3, true) };
@@ -161,7 +161,7 @@ namespace OnScreenKeyboard
                 be.Forget = w => words.RemoveAll(x => x.Word == w) > 0;
                 int candidateReads = 0;
                 be.Candidates = () => { candidateReads++; return new List<(string, int)>(); };
-                using var f = KeyboardEditor(backend: be);
+                using var f = PersonalEditor(backend: be);
                 var btn = Priv<FluentButton>(f, "_btnWPLearned");
                 Assert(btn != null && btn.Enabled && btn.Text.Replace("&", "") == Lang.T("wp: Learned words…"), "Word prediction has Learned words…, on when a database is loaded");
                 int before = candidateReads;
@@ -171,7 +171,7 @@ namespace OnScreenKeyboard
             }
             {
                 var be = FakeBackend(); be.IsLoaded = () => false;
-                using var f = KeyboardEditor(backend: be);
+                using var f = PersonalEditor(backend: be);
                 Assert(!Priv<FluentButton>(f, "_btnWPLearned").Enabled, "no database loaded: Learned words… is off");
             }
         }

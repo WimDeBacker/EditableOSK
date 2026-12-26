@@ -159,13 +159,6 @@ namespace OnScreenKeyboard
             return c;
         }
 
-        private Label HintLabel(int lines) => Wrap(new Label
-        {
-            AutoSize = true, UseMnemonic = false, Font = Fluent.FontHint, BackColor = Color.Transparent, ForeColor = Fluent.TextPrimary,
-            MaximumSize = new Size(Touch.LabelMaxWidth * 3 / 2 + 60, 0), MinimumSize = new Size(0, Fluent.FontHint.Height * lines + 4),
-            Margin = new Padding(0, 4, 0, 4),
-        });
-
         private static TouchStepper Stepper(int min, int max, int step, int value) =>
             new TouchStepper { Minimum = min, Maximum = max, Increment = step, Value = value };
 

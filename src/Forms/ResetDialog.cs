@@ -1,4 +1,4 @@
-// ResetDialog.cs — the question asked before the program is reset to its first-start state (Edit Keyboard › Info › Reset): what is removed,
+// ResetDialog.cs — the question asked before the program is reset to its first-start state (Personal settings › Info › Reset): what is removed,
 // what stays, whether the words word prediction learned go too, and — when the keyboard in use is only kept in the program's own settings
 // — a warning with a Save As… button, so it is not lost without the person knowing.
 

@@ -193,7 +193,8 @@ namespace OnScreenKeyboard
         private Panel  _toolbarEdit; // toolbar row 2: key/grid actions (Edit only)
         private ToolbarButton _btnEdit;       // toolbar: switch to Edit mode
         private ToolbarButton _btnExitEdit;   // toolbar: return to Normal mode
-        private ToolbarButton _btnEditKeyboard; // toolbar: open keyboard editor
+        private ToolbarButton _btnPersonal;     // toolbar: open Personal settings
+        private ToolbarButton _btnEditKeyboard; // toolbar: open Keyboard settings
         private ToolbarButton _btnNew;        // toolbar: new keyboard wizard
         private ToolbarButton _btnLoad;       // toolbar: load layout file
         private ToolbarButton _btnUndo;       // toolbar: undo last edit
@@ -748,6 +749,7 @@ namespace OnScreenKeyboard
             _btnUndo         = MakeBtn("undo.svg",            Lang.T("tb: Undo"));
             _btnRedo         = MakeBtn("redo.svg",            Lang.T("tb: Redo"));
             _btnEdit         = MakeBtn("editKey.svg",         Lang.T("tb: Edit"));
+            _btnPersonal     = MakeBtn("personalSettings.svg",Lang.T("tb: Personal"));
             _btnEditKeyboard = MakeBtn("keyboardSettings.svg",Lang.T("tb: Keyboard"));
             _btnExitEdit     = MakeBtn("stopEditing.svg",     Lang.T("tb: Exit"));
 
@@ -766,40 +768,56 @@ namespace OnScreenKeyboard
             _btnUndo.Click         += (s, e) => Undo();
             _btnRedo.Click         += (s, e) => Redo();
             _btnEdit.Click         += (s, e) => SetMode(Mode.Edit);
+            _btnPersonal.Click     += (s, e) => OpenPersonalSettings();
             _btnEditKeyboard.Click += (s, e) => OpenKeyboardEditor();
             _btnExitEdit.Click     += (s, e) => SetMode(Mode.Normal);
 
             _toolbar.Resize += (s, e) => PositionToolbarControls();
         }
 
+        // ── Toolbar layout (Edit mode) ──────────────────────────────
+        // The keyboard can be narrow (a numeric one is under 500 px). Row 2 is split in two lines when it does not fit on one: the key actions
+        // with the selected key, and the rows and columns under it. When the words do not fit either, the buttons show their icon only; the
+        // name stays in the tooltip and for a screen reader.
+        internal const int ToolbarWordsWidth = 500, ToolbarOneLineWidth = 800;
+        private const int ToolbarLine = 54, ToolbarNextLine = 50;
+
+        /// <summary>The height of the Edit toolbars for a window with this client width.</summary>
+        internal static int ToolbarHeightFor(int clientWidth) => ToolbarLine + EditToolbarHeightFor(clientWidth);
+        private static int EditToolbarHeightFor(int clientWidth) => clientWidth >= ToolbarOneLineWidth ? ToolbarLine : ToolbarLine + ToolbarNextLine;
+
+        private static int IconButtonWidth(int clientWidth) => Math.Min(Touch.Target, (clientWidth - 4) / 9);      // nine on a line: a little under 44 only below 400 px
+
+        private static void SetIconOnly(Panel bar, bool iconOnly)
+        {
+            foreach (var b in bar.Controls.OfType<ToolbarButton>())
+                if (b.IconOnly != iconOnly) { b.IconOnly = iconOnly; b.Invalidate(); }
+        }
+
         /// <summary>
-        /// Lays out the row-1 toolbar buttons and filename label within the toolbar panel.
-        /// Load/Save/Undo/Redo are anchored to the left; Exit/Keyboard/Edit are anchored to
-        /// the right; the filename label fills the space between them.
+        /// Lays out the row-1 toolbar buttons and filename label within the toolbar panel: New / Load / Undo / Redo at the left, Personal /
+        /// Keyboard / Exit at the right, the filename label in the space between them.
         /// </summary>
         private void PositionToolbarControls()
         {
             const int h = 48, y = 3, gap = 2;
             int W = _toolbar.ClientSize.Width;
             if (W < 50) return;
+            bool words = W >= ToolbarWordsWidth;
+            int icon = IconButtonWidth(W);
+            SetIconOnly(_toolbar, !words);
 
-            // Left side: New, Load, Undo, Redo
             int lx = 2;
-            _btnNew.SetBounds(lx,  y, 56, h); lx += 56 + gap;
-            _btnLoad.SetBounds(lx, y, 60, h); lx += 60 + gap;
-            _btnUndo.SetBounds(lx, y, 64, h); lx += 64 + gap;
-            _btnRedo.SetBounds(lx, y, 64, h); lx += 64 + gap;
+            foreach (var (b, w) in new[] { (_btnNew, 56), (_btnLoad, 60), (_btnUndo, 64), (_btnRedo, 64) })
+            { int bw = words ? w : icon; b.SetBounds(lx, y, bw, h); lx += bw + gap; }
 
-            // Right side (from right edge inward): Exit, Keyboard, Edit
-            int rx = W - 2;
-            rx -= 65;       _btnExitEdit    .SetBounds(rx, y, 65,  h);
-            rx -= gap + 88; _btnEditKeyboard.SetBounds(rx, y, 88,  h);
-            rx -= gap + 72; _btnEdit        .SetBounds(rx, y, 72,  h);
+            // From the right edge inward. The Edit button is not in it: this bar is only there in Edit mode.
+            int rx = W - 2 + gap;
+            foreach (var (b, w) in new[] { (_btnExitEdit, 65), (_btnEditKeyboard, 84), (_btnPersonal, 78) })
+            { int bw = words ? w : icon; rx -= gap + bw; b.SetBounds(rx, y, bw, h); }
 
-            // Filename label fills the middle gap
             int lblX = lx + 4;
-            int lblW = Math.Max(0, rx - gap - lblX);
-            _lblFilename.SetBounds(lblX, y, lblW, h);
+            _lblFilename.SetBounds(lblX, y, Math.Max(0, rx - gap - lblX), h);
         }
 
         /// <summary>
@@ -969,39 +987,33 @@ namespace OnScreenKeyboard
         }
 
         /// <summary>
-        /// Lays out the row-2 toolbar buttons and selected-key label within the edit toolbar panel.
-        /// Key-action buttons are anchored to the left; grid-action buttons to the right;
-        /// the selected-key label fills the space between them.
+        /// Lays out the row-2 toolbar buttons and the selected-key chip: the key actions at the left, the rows and columns at the right with the
+        /// chip between them, or on a line of their own when the bar is narrow (see <see cref="ToolbarOneLineWidth"/>).
         /// </summary>
         private void PositionToolbarEditControls()
         {
             const int h = 48, y = 3, gap = 2;
             int W = _toolbarEdit.ClientSize.Width;
             if (W < 100) return;
+            bool words = W >= ToolbarWordsWidth, oneLine = W >= ToolbarOneLineWidth;
+            int icon = IconButtonWidth(W);
+            SetIconOnly(_toolbarEdit, !words);
 
-            // Left: key action buttons
             int lx = 2;
-            _btnKeyEdit  .SetBounds(lx, y, 52, h); lx += 52 + gap;
-            _btnKeyRemove.SetBounds(lx, y, 52, h); lx += 52 + gap;
-            _btnCopyFmt  .SetBounds(lx, y, 58, h); lx += 58 + gap;
-            _btnCopyKey  .SetBounds(lx, y, 58, h); lx += 58 + gap;
+            foreach (var (b, w) in new[] { (_btnKeyEdit, 62), (_btnKeyRemove, 52), (_btnCopyFmt, 58), (_btnCopyKey, 58) })
+            { int bw = words ? w : icon; b.SetBounds(lx, y, bw, h); lx += bw + gap; }
 
-            // Right: grid action buttons (from right edge inward)
-            int rx = W - 2;
-            rx -= 54; _btnSplitCell  .SetBounds(rx, y, 54, h);
-            rx -= gap + 52; _btnMergeDown  .SetBounds(rx, y, 52, h);
-            rx -= gap + 52; _btnMergeRight .SetBounds(rx, y, 52, h);
-            rx -= gap + 52; _btnRemoveCol  .SetBounds(rx, y, 52, h);
-            rx -= gap + 52; _btnRemoveRow  .SetBounds(rx, y, 52, h);
-            rx -= gap + 48; _btnAddColRight.SetBounds(rx, y, 48, h);
-            rx -= gap + 48; _btnAddColLeft .SetBounds(rx, y, 48, h);
-            rx -= gap + 48; _btnAddRowBelow.SetBounds(rx, y, 48, h);
-            rx -= gap + 48; _btnAddRowAbove.SetBounds(rx, y, 48, h);
+            var grid = new[] { (_btnAddRowAbove, 48), (_btnAddRowBelow, 48), (_btnAddColLeft, 48), (_btnAddColRight, 48), (_btnRemoveRow, 52), (_btnRemoveCol, 52),
+                               (_btnMergeRight, 52), (_btnMergeDown, 52), (_btnSplitCell, 54) };
+            int gridGap = !words && 9 * (icon + gap) > W ? 0 : gap;
+            int gridWidth = grid.Sum(g => (words ? g.Item2 : icon) + gridGap) - gridGap;
+            int right = oneLine ? W - 2 - gridWidth : W - 2;          // where the chip ends
+            int gx = oneLine ? right : 2, gy = oneLine ? y : y + ToolbarNextLine;
+            foreach (var (b, w) in grid)
+            { int bw = words ? w : icon; b.SetBounds(gx, gy, bw, h); gx += bw + gridGap; }
 
-            // Middle: selected key label fills the remaining gap
-            int lblX = lx + 4;
-            int lblW = Math.Max(0, rx - 4 - lblX);
-            _lblSelectedKey.SetBounds(lblX, y, lblW, h);
+            int chipX = lx + 4;
+            _lblSelectedKey.SetBounds(chipX, y, Math.Max(0, right - 4 - chipX), h);
         }
 
         /// <summary>
@@ -1016,6 +1028,7 @@ namespace OnScreenKeyboard
             if (_btnUndo         != null) _btnUndo.Text         = Lang.T("tb: Undo");
             if (_btnRedo         != null) _btnRedo.Text         = Lang.T("tb: Redo");
             if (_btnEdit         != null) _btnEdit.Text         = Lang.T("tb: Edit");
+            if (_btnPersonal     != null) _btnPersonal.Text     = Lang.T("tb: Personal");
             if (_btnEditKeyboard != null) _btnEditKeyboard.Text = Lang.T("tb: Keyboard");
             if (_btnExitEdit     != null) _btnExitEdit.Text     = Lang.T("tb: Exit");
 
@@ -1059,6 +1072,7 @@ namespace OnScreenKeyboard
             _toolTip.SetToolTip(_btnUndo,      Lang.T("tip: Undo"));
             _toolTip.SetToolTip(_btnRedo,      Lang.T("tip: Redo"));
             _toolTip.SetToolTip(_btnEdit,         Lang.T("tip: Edit mode"));
+            _toolTip.SetToolTip(_btnPersonal,     Lang.T("tip: Personal settings"));
             _toolTip.SetToolTip(_btnEditKeyboard, Lang.T("tip: Edit Keyboard"));
             _toolTip.SetToolTip(_btnExitEdit,     Lang.T("tip: Exit edit mode"));
 
@@ -1616,7 +1630,7 @@ namespace OnScreenKeyboard
             }
             if (_toolbarEdit != null && _toolbarEdit.Visible)
             {
-                _toolbarEdit.SetBounds(0, th, W, _toolbarEdit.Height);
+                _toolbarEdit.SetBounds(0, th, W, EditToolbarHeightFor(W));
                 th += _toolbarEdit.Height;
                 PositionToolbarEditControls();
             }
@@ -2098,7 +2112,7 @@ namespace OnScreenKeyboard
         private List<ToolbarButton> GetToolbarEditButtons() =>
             _toolbarEdit.Controls.OfType<ToolbarButton>()
                 .Where(b => b.Visible && b.Enabled)
-                .OrderBy(b => b.Left)
+                .OrderBy(b => b.Top).ThenBy(b => b.Left)      // two lines on a narrow keyboard
                 .ToList();
 
         /// <summary>
@@ -2825,6 +2839,21 @@ namespace OnScreenKeyboard
 
 
         /// <summary>
+        /// The keyboard takes over stylegroups that a dialog changed. Every key names its group, so the keys (and a copied formatting) follow
+        /// the groups that were renamed or deleted. The caller pushed the undo step before.
+        /// </summary>
+        private void TakeGroups(List<KeyGroup> groups, IEnumerable<GroupRenames> changes)
+        {
+            foreach (var change in changes)
+            {
+                foreach (var c in _layout.Cells) c.Props.GroupName = change.Map(c.Props.GroupName);
+                if (_copiedFormatting != null) _copiedFormatting.GroupName = change.Map(_copiedFormatting.GroupName);
+            }
+            _layout.Groups = groups;
+            RebuildGroupDict();              // it still maps the names to the old objects
+        }
+
+        /// <summary>
         /// Opens the <see cref="KeyEditorForm"/> dialog for the given cell.
         /// If the user confirms, applies the resulting properties and any span change to the
         /// layout, filling or absorbing neighbouring cells as needed.
@@ -2851,29 +2880,12 @@ namespace OnScreenKeyboard
                 usedWpSlots:  usedWpSlots,
                 groups:       _layout.Groups,
                 layoutDir:    _currentFilePath != null
-                              ? System.IO.Path.GetDirectoryName(_currentFilePath) : null);
-            // Groups that the Group Editor (opened from the Key Editor) renames or deletes: every key that names them follows, at once like the
-            // groups themselves (also when the key edit is cancelled afterwards).
-            dlg.GroupsRenamed += changes =>
-            {
-                foreach (var c in _layout.Cells) c.Props.GroupName = changes.Map(c.Props.GroupName);
-                if (_copiedFormatting != null) _copiedFormatting.GroupName = changes.Map(_copiedFormatting.GroupName);
-            };
-            if (dlg.ShowDialog(this) != DialogResult.OK)
-            {
-                // The user cancelled the key edit, but any group changes made via the
-                // "Manage Groups…" button inside the editor take effect immediately
-                // (groups are a shared resource, not per-key state).  Rebuild the display
-                // so the keyboard reflects the updated group colours even though no key
-                // props were changed and no undo snapshot was pushed.
-                if (dlg.ResultGroupsChanged)
-                {
-                    RebuildGroupDict();
-                    RefreshAllButtons(skipFontCalc: true);
-                }
-                return;
-            }
-            PushUndo();
+                              ? System.IO.Path.GetDirectoryName(_currentFilePath) : null,
+                otherKeyGroups: _layout.Cells.Where(c => c != cell).Select(c => c.Props.GroupName));
+            // Cancel changes nothing, the stylegroups edited from the dialog included: it works on copies of them.
+            if (dlg.ShowDialog(this) != DialogResult.OK) return;
+            PushUndo();                                                       // before the groups are taken over: Undo brings those back too
+            if (dlg.ResultGroupsChanged) TakeGroups(dlg.ResultGroups, dlg.GroupChanges);
             cell.Props = dlg.Result;
             NormaliseWPSlots();
 
@@ -2897,11 +2909,6 @@ namespace OnScreenKeyboard
 
             if (dlg.ResultGroupsChanged)
             {
-                // The + button replaced _layout.Groups entries with fresh clones from
-                // GroupEditorForm, so _groupDict still maps names to the OLD objects.
-                // Rebuild before repainting so all resolution (FindGroup, StandardGroup,
-                // Std* helpers) pick up the new colours.
-                RebuildGroupDict();
                 LayoutButtons();
                 RefreshAllButtons(skipFontCalc: true);
             }
@@ -2932,11 +2939,11 @@ namespace OnScreenKeyboard
         ///   <item><see cref="Mode.Normal"/>: 0 (no toolbars visible)</item>
         /// </list>
         /// </remarks>
-        private int ToolbarHeightForMode(Mode mode)
-        {
-            if (mode != Mode.Edit) return 0;
-            return (_toolbar?.Height ?? 0) + (_toolbarEdit?.Height ?? 0);
-        }
+        private int ToolbarHeightForMode(Mode mode) => ToolbarHeightForMode(mode, Width);
+
+        /// <summary>…for a window of this width (a narrow one has one line more, see <see cref="ToolbarHeightFor"/>).</summary>
+        private int ToolbarHeightForMode(Mode mode, int windowWidth) =>
+            mode != Mode.Edit || _toolbar == null || _toolbarEdit == null ? 0 : ToolbarHeightFor(windowWidth - (Width - ClientSize.Width));
 
         /// <summary>
         /// Transitions to a new application mode, updating all visual indicators and
@@ -3705,60 +3712,30 @@ namespace OnScreenKeyboard
         // ── Keyboard editor ───────────────────────────────────────────
 
         /// <summary>
-        /// Opens the <see cref="KeyboardEditorForm"/> dialog for global keyboard settings
-        /// (window style, language, accessibility, groups).
+        /// Opens Keyboard settings (<see cref="KeyboardEditorForm"/>): the settings that belong to the open keyboard and travel in its file.
         /// <para>
-        /// Key style (font, colours, border) is now managed through the standard group
-        /// via the "Edit standard group style…" button inside the dialog.
-        /// The standard group is the resolution root: all regular keys inherit from it
-        /// unless they have an explicit per-key or named-group override.  The dialog
-        /// never modifies the standard group directly — that happens only inside
-        /// <see cref="GroupEditorForm"/>.
+        /// Its Appearance section has everything about the look of the whole keyboard: a ready-made style, the background and the stylegroups
+        /// (Manage Stylegroups). It works on copies, so Cancel changes nothing and Undo brings everything back in one step.
         /// </para>
         /// </summary>
         private void OpenKeyboardEditor()
         {
             // Save As, Load and Save as text are no callbacks: the dialog applies the edits and closes with a FileAction, which is carried out
             // below, AFTER the results were copied into _theme / _window / _meta. So Load loses no edit and needs no question (owner 2026-12-20).
-            // The person's settings (todo P12) are shown in the dialog's copies of _meta and _window, and taken back out after Apply. Until the
-            // two windows of step 12.5, the corner labels and the transparency there are the keyboard's own values.
-            var shownMeta = _meta.Clone(); var shownWindow = _window.Clone();
-            _personal.CopyTo(shownMeta, shownWindow);
-            using var dlg = new KeyboardEditorForm(_theme, shownWindow, shownMeta, this, groups: _layout.Groups);
-            if (dlg.ShowDialog(this) != DialogResult.OK)
-            {
-                if (dlg.ResetRequested) ResetProgram();
-                return;
-            }
+            // The person's settings are in a window of their own (OpenPersonalSettings).
+            using var dlg = new KeyboardEditorForm(_theme, _window, _meta, this, groups: _layout.Groups, keyGroups: _layout.Cells.Select(c => c.Props.GroupName));
+            if (dlg.ShowDialog(this) != DialogResult.OK) return;
             PushUndo();
 
             // Copy new values into the existing objects (keeps _theme/_window/_meta as stable
             // references so any code that captured them — e.g. KeyEditorForm._ownerGlobal —
             // always sees the latest values without needing a fresh reference).
-            // Note: ResultTheme passes style fields through unchanged (only BackgroundColor
-            // and Opacity are edited in KeyboardEditorForm); groups carry the real style data.
-            _layout.Groups = dlg.ResultGroups;
-            RebuildGroupDict();
+            // Groups carry the real style data; the keys follow groups that were deleted.
+            TakeGroups(dlg.ResultGroups, dlg.GroupChanges);
             _theme .CopyFrom(dlg.ResultTheme);
             _window.CopyFrom(dlg.ResultWindow);
             _meta  .CopyFrom(dlg.ResultMeta);
-            // The person's settings go to user.xml, not into the keyboard: a change there never makes a copy of a ready-made keyboard.
-            UserSettings.SetPersonal(_personal.With(dlg.ResultMeta, dlg.ResultWindow));
-            RefreshPersonal();
-            UpdateFilenameLabel();           // the title may have been changed (or the language of the screens)
-            // The scan settings are the user's, not the layout's: saved apart. Scanning itself starts when Edit mode is left.
-            if (!dlg.ResultScan.SameAs(UserSettings.Scan)) { UserSettings.SetScan(dlg.ResultScan); UpdateScanning(); }
-            // The French spacing is the person's too (todo 5.7.5); LoadWordDatabase below hands it to the predictor.
-            if (dlg.ResultFrenchSpacingOn is bool frenchOn && (UserSettings.FrenchSpacingFor(_meta.Language) != FrenchSpacing.Off) != frenchOn)
-                UserSettings.SetFrenchSpacing(frenchOn, _meta.Language);
-            // So is the theme; ApplyToolbarTheme below shows it.
-            if (dlg.ResultAppTheme != UserSettings.Theme) UserSettings.SetTheme(dlg.ResultAppTheme);
-            // The two typing switches are the person's too: automatic capitals / spaces / language rules, and the space after a suggestion.
-            if (dlg.ResultAutoTypography != UserSettings.AutoTypography)             UserSettings.SetAutoTypography(dlg.ResultAutoTypography);
-            if (dlg.ResultSpaceAfterPrediction != UserSettings.SpaceAfterPrediction) UserSettings.SetSpaceAfterPrediction(dlg.ResultSpaceAfterPrediction);
-            // Start with Windows: only written when the box was changed.
-            if (dlg.ResultStartWithWindows != StartWithWindows.IsOn && !StartWithWindows.Set(dlg.ResultStartWithWindows))
-                TouchMessage.Info(this, Lang.T("startup: title"), Lang.T("startup: failed msg"));
+            UpdateFilenameLabel();           // the title may have been changed
             foreach (var b in _buttons.Values) b.Invalidate();   // e.g. the corner labels were switched on or off: nothing else changes, so nothing else would repaint
             ApplyTitlebarState();
             ForceTopMost();  // re-apply always-on-top setting immediately
@@ -3772,6 +3749,49 @@ namespace OnScreenKeyboard
             if (dlg.FileAction == KeyboardFileAction.SaveAs)          SaveSettings(true);
             else if (dlg.FileAction == KeyboardFileAction.Load)       LoadSettings();
             else if (dlg.FileAction == KeyboardFileAction.ExportText) ExportAsText();
+        }
+
+        /// <summary>
+        /// Opens Personal settings (<see cref="PersonalSettingsForm"/>): the same for every keyboard, stored in user.xml. A change there is no step
+        /// of Undo and never makes a copy of a ready-made keyboard: it belongs to no keyboard.
+        /// </summary>
+        private void OpenPersonalSettings()
+        {
+            using var dlg = new PersonalSettingsForm(_personal, _meta, _theme.Opacity);
+            if (dlg.ShowDialog(this) != DialogResult.OK)
+            {
+                if (dlg.ResetRequested) ResetProgram();
+                return;
+            }
+            ApplyPersonal(dlg);
+        }
+
+        /// <summary>Stores what was chosen in Personal settings and shows it at once.</summary>
+        private void ApplyPersonal(PersonalSettingsForm dlg)
+        {
+            UserSettings.SetPersonal(dlg.ResultPersonal);
+            RefreshPersonal();
+            UpdateFilenameLabel();           // the language of the screens may have been changed
+            // Scanning itself starts when Edit mode is left.
+            if (!dlg.ResultScan.SameAs(UserSettings.Scan)) { UserSettings.SetScan(dlg.ResultScan); UpdateScanning(); }
+            // The French spacing (todo 5.7.5); LoadWordDatabase below hands it to the predictor.
+            if (dlg.ResultFrenchSpacingOn is bool frenchOn && (UserSettings.FrenchSpacingFor(_meta.Language) != FrenchSpacing.Off) != frenchOn)
+                UserSettings.SetFrenchSpacing(frenchOn, _meta.Language);
+            if (dlg.ResultAppTheme != UserSettings.Theme) UserSettings.SetTheme(dlg.ResultAppTheme);
+            // The two typing switches: automatic capitals / spaces / language rules, and the space after a suggestion.
+            if (dlg.ResultAutoTypography != UserSettings.AutoTypography)             UserSettings.SetAutoTypography(dlg.ResultAutoTypography);
+            if (dlg.ResultSpaceAfterPrediction != UserSettings.SpaceAfterPrediction) UserSettings.SetSpaceAfterPrediction(dlg.ResultSpaceAfterPrediction);
+            // Start with Windows: only written when the box was changed.
+            if (dlg.ResultStartWithWindows != StartWithWindows.IsOn && !StartWithWindows.Set(dlg.ResultStartWithWindows))
+                TouchMessage.Info(this, Lang.T("startup: title"), Lang.T("startup: failed msg"));
+            foreach (var b in _buttons.Values) b.Invalidate();   // the corner labels: nothing else changes, so nothing else would repaint
+            ApplyTitlebarState();
+            ForceTopMost();
+            Opacity = _personal.OpacityFor(_theme.Opacity);
+            ApplyToolbarTheme();
+            LoadWordDatabase();   // hands the learning switch and the typing rules to the engine
+            RefreshAllButtons();
+            ApplyWPTags();
         }
 
         /// <summary>Writes the keyboard as plain text (see <see cref="LayoutText"/>): asks where; the keys only, not the colours or settings.</summary>
@@ -4169,7 +4189,7 @@ namespace OnScreenKeyboard
         private bool _resetting;
 
         /// <summary>
-        /// Edit Keyboard › Info › Reset: asks what to do (<see cref="ResetDialog"/>: also the learned words? save the keyboard first?), removes
+        /// Personal settings › Info › Reset: asks what to do (<see cref="ResetDialog"/>: also the learned words? save the keyboard first?), removes
         /// the settings (see <see cref="ProgramReset"/>) and starts the program again, which then asks the first-start questions.
         /// </summary>
         private void ResetProgram()
@@ -4424,7 +4444,7 @@ namespace OnScreenKeyboard
         private Rectangle WithToolbars(Rectangle keyboard)
         {
             _toolbarShift = 0;
-            int th = ToolbarHeightForMode(_mode);
+            int th = ToolbarHeightForMode(_mode, keyboard.Width);
             if (th == 0) return keyboard;
             var window = new Rectangle(keyboard.X, keyboard.Y, keyboard.Width, keyboard.Height + th);
             var fitted = WindowPlacement.Fit(window, WindowPlacement.Room(Screen.FromRectangle(keyboard).WorkingArea, WindowPlacement.InvisibleBorder(this)));

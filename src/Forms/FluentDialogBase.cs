@@ -522,11 +522,11 @@ namespace OnScreenKeyboard
                 int avail = Math.Max(80, hostRight - left - chrome - (int)Math.Round(_wrapReserve[c] * DeviceDpi / 96.0));
                 int cap = _wrapCaps[c];
                 if (cap > 0) avail = Math.Min(avail, (int)Math.Round(cap * DeviceDpi / 96.0));       // the cap was given in design pixels
-                // A row label that leaves room for its input still never gets narrower than its longest word (a word cannot wrap).
+                // A row label that leaves room for its input still never gets narrower than its longest word (a word cannot wrap; Windows does not break at a hyphen either).
                 if (c is Label rowLabel && _wrapReserve[c] > 0)
                 {
                     int word = 0;
-                    foreach (string w in rowLabel.Text.Replace("&", "").Split(' ', '/', '-'))
+                    foreach (string w in rowLabel.Text.Replace("&", "").Split(' ', '/'))
                         word = Math.Max(word, TextRenderer.MeasureText(w, rowLabel.Font).Width);       // with the default padding, as the label measures itself
                     avail = Math.Max(avail, word + 8);
                 }
@@ -692,6 +692,24 @@ namespace OnScreenKeyboard
             };
             _transLabels.Add((lbl, text));
             return lbl;
+        }
+
+        /// <summary>A hint line that is always there (empty when there is nothing to say), with its height reserved, so the window is measured with it.</summary>
+        protected Label HintLabel(int lines) => Wrap(new Label
+        {
+            AutoSize = true, UseMnemonic = false, Font = Fluent.FontHint, BackColor = Color.Transparent, ForeColor = Fluent.TextPrimary,
+            MaximumSize = new Size(Touch.LabelMaxWidth * 3 / 2 + 60, 0), MinimumSize = new Size(0, Fluent.FontHint.Height * lines + 4),
+            Margin = new Padding(0, 4, 0, 4),
+        });
+
+        /// <summary>Adds a hint under the input of the row above it: in the input column, so it is clear what it belongs to.</summary>
+        protected void AddInputHint(TableLayoutPanel t, Label hint)
+        {
+            hint.Margin = new Padding(0, 0, 0, Touch.Gap);
+            hint.TabIndex = _nextTab++;
+            int r = t.RowCount++;
+            t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            t.Controls.Add(hint, 1, r);
         }
 
         /// <summary>A framed group with a caption (see <see cref="TouchGroup"/>); the caption follows language changes.</summary>

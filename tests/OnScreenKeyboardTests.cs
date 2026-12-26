@@ -105,7 +105,11 @@ namespace OnScreenKeyboard
             Step(T_LayoutPicker);
             Step(T_GroupNames);
             Step(T_KeyboardLanguage);
-            Step(T_KeyboardEditorImport);
+            Step(T_PersonalEditorImport);
+            Step(T_PersonalEditor);
+            Step(T_PersonalEditorGuards);
+            Step(T_PersonalEditorAlignment);
+            Step(T_NarrowToolbar);
             Step(T_SvgIconLoader_Cache);
             Step(T_TouchControls);
             Step(T_TouchGroupComponents);
@@ -130,6 +134,7 @@ namespace OnScreenKeyboard
             Step(T_KeyboardEditorGuards);
             Step(T_KeyboardEditor);
             Step(T_KeyboardEditorAlignment);
+            Step(T_Appearance);
             Step(T_StickyModifiers);
             Step(T_WizardControls);
             Step(T_AdaptiveTable);
@@ -4445,7 +4450,7 @@ namespace OnScreenKeyboard
             Section("Grow window on Edit mode entry");
 
             // KeyboardForm.ToolbarHeightForMode mirrors the 'th' calculation in LayoutButtons:
-            //   Mode.Edit          → _toolbar.Height + _toolbarEdit.Height  = 54 + 54 = 108
+            //   Mode.Edit          → _toolbar.Height + _toolbarEdit.Height  = 54 + 54 = 108 (narrow keyboards: T_NarrowToolbar)
             //   Mode.Normal        → 0  (no toolbars visible)
             const int ToolbarH     = 54;   // KeyboardForm._toolbar.Height
             const int ToolbarEditH = 54;   // KeyboardForm._toolbarEdit.Height
@@ -4621,11 +4626,13 @@ namespace OnScreenKeyboard
                 CheckTooltipsRegistered(f, "KeyboardEditorForm");
 
                 // The slow-keys and dwell steppers (and the transparency stepper) have a name and a description
-                var steppers = AllControls<TouchStepper>(f);
+                using var pf = PersonalEditor();
+                CheckInteractiveAccessibility(pf, "PersonalSettingsForm");
+                var steppers = AllControls<TouchStepper>(pf);
                 int namedSteppers = 0;
                 foreach (var st in steppers) if (!string.IsNullOrEmpty(st.AccessibleName) && !string.IsNullOrEmpty(st.AccessibleDescription)) namedSteppers++;
                 Assert(namedSteppers >= 3,
-                    $"KeyboardEditorForm: at least 3 steppers have an accessible name and description (got {namedSteppers})");
+                    $"PersonalSettingsForm: at least 3 steppers have an accessible name and description (got {namedSteppers})");
             }
             catch (Exception ex) { Assert(false, $"KeyboardEditorForm accessibility check failed: {ex.Message}"); }
 
@@ -5068,7 +5075,7 @@ namespace OnScreenKeyboard
         private static void T_TabReach()
         {
             Section("Tab reaches every field of every section");
-            foreach (var (name, make) in new (string, Func<FluentDialogBase>)[] { ("KeyboardEditorForm", () => KeyboardEditor()), ("KeyEditorForm", NarrowKeyEditor), ("GroupEditorForm", () => new GroupEditorForm(SampleGroups(), "Klinkers")) })
+            foreach (var (name, make) in new (string, Func<FluentDialogBase>)[] { ("KeyboardEditorForm", () => KeyboardEditor()), ("PersonalSettingsForm", () => PersonalEditor()), ("KeyEditorForm", NarrowKeyEditor), ("GroupEditorForm", () => new GroupEditorForm(SampleGroups(), "Klinkers")) })
             {
                 using var d = make();
                 DevGallery.Show(d);
@@ -5177,7 +5184,8 @@ namespace OnScreenKeyboard
                 {
                     ("GroupEditorForm",    () => new GroupEditorForm(SampleGroups(), "Klinkers"), 10),
                     ("KeyEditorForm",      NarrowKeyEditor,                                       16),
-                    ("KeyboardEditorForm", () => KeyboardEditor(),                                28),
+                    ("KeyboardEditorForm", () => KeyboardEditor(),                                14),
+                    ("PersonalSettingsForm", () => PersonalEditor(),                              28),
                     ("NewKeyboardWizard",  () => new NewKeyboardWizard(),                         14),
                     ("SpecialKeysDialog",  () => new SpecialKeysDialog(lang == "nl"),             1),
                     ("NameDialog",         () => new NameDialog("Name", s => null),               2),
@@ -5216,16 +5224,23 @@ namespace OnScreenKeyboard
                     using (var kb = KeyboardEditor())
                     {
                         var all = kb.RefreshAccelerators();
-                        foreach (string key in new[] { "Interface language", "Keyboard language", "Theme", "Opacity", "Background", "Always on top", "Hide title bar", "Load…",
+                        foreach (string key in new[] { "Keyboard language", "Opacity", "Background", "Load…", "wp: Database", "General", "Info", "Apply", "Cancel" })
+                            Assert(all.Any(e => e.Letter != '\0' && Accel.Plain(e.Control.Text) == Accel.Plain(Lang.T(key))),
+                                $"accelerators [{lang}] Keyboard settings: \"{Accel.Plain(Lang.T(key))}\" has a letter");
+                    }
+                    using (var kb = PersonalEditor())
+                    {
+                        var all = kb.RefreshAccelerators();
+                        foreach (string key in new[] { "Interface language", "Theme", "Opacity", "pers: corner labels", "Always on top", "Hide title bar",
                                                        "Sticky modifiers", "Hold to edit", "kbd: Off", "Slow keys", "Dwell click", "Show timing animation",
-                                                       "kbd: Timing aid", "wp: Remember typed words", "wp: Database", "wp: Export…", "wp: Candidates",
+                                                       "kbd: Timing aid", "wp: Remember typed words", "wp: Export…", "wp: Candidates",
                                                        "wp: Promote", "wp: Reject", "General", "Accessibility", "wp: Word prediction", "Apply", "Cancel" })
                             Assert(all.Any(e => e.Letter != '\0' && Accel.Plain(e.Control.Text) == Accel.Plain(Lang.T(key))),
-                                $"accelerators [{lang}] Edit Keyboard: \"{Accel.Plain(Lang.T(key))}\" has a letter");
+                                $"accelerators [{lang}] Personal settings: \"{Accel.Plain(Lang.T(key))}\" has a letter");
                     }
 
                     // Alt+letter really reaches the field a label names (the form handles it as the keyboard would).
-                    foreach (var (name, make) in new (string, Func<FluentDialogBase>)[] { ("KeyboardEditorForm", () => KeyboardEditor()), ("KeyEditorForm", NarrowKeyEditor), ("GroupEditorForm", () => new GroupEditorForm(SampleGroups(), "Klinkers")) })
+                    foreach (var (name, make) in new (string, Func<FluentDialogBase>)[] { ("KeyboardEditorForm", () => KeyboardEditor()), ("PersonalSettingsForm", () => PersonalEditor()), ("KeyEditorForm", NarrowKeyEditor), ("GroupEditorForm", () => new GroupEditorForm(SampleGroups(), "Klinkers")) })
                     {
                         using var d = make();
                         DevGallery.Show(d);

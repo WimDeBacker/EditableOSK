@@ -1,4 +1,4 @@
-// StartWithWindows.cs — "Start with Windows" (Edit Keyboard › General): the entry that makes Windows start the keyboard when this
+// StartWithWindows.cs — "Start with Windows" (Personal settings › General): the entry that makes Windows start the keyboard when this
 // user signs in.
 //
 // It is a value under HKCU\...\CurrentVersion\Run: per user, so no administrator rights are needed, and it is the only place — the

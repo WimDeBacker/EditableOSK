@@ -20,13 +20,13 @@ namespace OnScreenKeyboard
                 {
                     f.ShowInTaskbar = false; f.Show();
                     Assert(f.SectionBarAccess.SelectedIndex == 0, "the first time the window opens on its first tab");
-                    f.SectionBarAccess.Select(1, focus: false);                   // the person opens Accessibility
+                    f.SectionBarAccess.Select(1, focus: false);                   // the person opens Language
                     f.Close();
                 }
                 using (var f = new KeyboardEditorForm(new VisualTheme(), new WindowState(), new LayoutMeta(), owner: null))
                 {
                     f.ShowInTaskbar = false; f.Show();
-                    Assert(f.SectionBarAccess.SelectedIndex == 1, "the next window opens on Accessibility");
+                    Assert(f.SectionBarAccess.SelectedIndex == 1, "the next window opens on Language");
                     f.SectionBarAccess.Select(0, focus: false);
                     f.Close();
                 }
