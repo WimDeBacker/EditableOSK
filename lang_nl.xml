@@ -508,7 +508,7 @@
   <String key="wiz: Sample keys"            value="Voorbeeldtoetsen" />
   <String key="wiz: Summary"                value="Samenvatting" />
   <String key="wiz: Browse"                 value="Bladeren" />
-  <String key="wiz: paste size"             value="{0} rijen, {1} toetsen breed (er komt een instellingskolom bij)" />
+  <String key="wiz: paste size"             value="{0} rijen, {1} kolommen (de instellingsknop staat achteraan op de eerste rij)" />
   <String key="wiz: paste nothing"          value="Nog geen toetsen" />
   <String key="wiz: sum copy"               value="Toetsen: gekopieerd van {0}" />
   <String key="wiz: sum window"             value="Venster: altijd bovenaan, titelbalk zichtbaar" />
@@ -520,7 +520,7 @@
   <String key="wiz: err no theme file"      value="Selecteer een lay-outbestand om het thema van te kopiëren." />
   <String key="wiz: err no name"            value="Voer een bestandsnaam in." />
   <String key="wiz: err bad folder"         value="De geselecteerde map bestaat niet." />
-  <String key="wiz: sum rows cols"          value="Raster: {0} rijen × {1} kolommen (laatste kolom gereserveerd voor de instellingsknop)" />
+  <String key="wiz: sum rows cols"          value="Raster: {0} rijen × {1} kolommen (de instellingsknop staat achteraan op de eerste rij)" />
   <String key="wiz: sum theme"              value="Thema: {0}" />
   <String key="wiz: sum language"           value="Taal: {0}" />
 

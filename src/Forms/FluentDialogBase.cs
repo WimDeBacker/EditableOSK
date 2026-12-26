@@ -424,7 +424,7 @@ namespace OnScreenKeyboard
                 Sections = new SectionBar { Anchor = AnchorStyles.Left | AnchorStyles.Right };
                 Sections.SelectedIndexChanged += (s, e) =>
                 {
-                    _host.ShowSection(Sections.SelectedIndex); UpdateWrapWidths();
+                    _host.ShowSection(Sections.SelectedIndex); UpdateWrapWidths(); StretchFillers();
                     if (RememberSections && Visible) _lastSection[GetType()] = Sections.SelectedIndex;      // only what the person did on a window that is shown
                 };
                 // The next time a window of this kind opens it shows the tab that was open when the last one was closed.
@@ -450,7 +450,7 @@ namespace OnScreenKeyboard
                 root.Controls.Add(top, 0, row++);
             }
             _host = new SectionHost { Dock = DockStyle.Fill };
-            _host.SizeChanged += (s, e) => { UpdateWrapWidths(); AdaptiveTable.ReselectAll(_host); };
+            _host.SizeChanged += (s, e) => { UpdateWrapWidths(); AdaptiveTable.ReselectAll(_host); StretchFillers(); };
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             root.Controls.Add(_host, 0, row++);
             footer.Anchor = AnchorStyles.Left | AnchorStyles.Right;
@@ -479,7 +479,52 @@ namespace OnScreenKeyboard
         internal int HostSectionCount => _host?.SectionCount ?? 0;
 
         /// <summary>Shows one section or page by index (for a dialog without a section bar, such as a wizard).</summary>
-        protected void ShowHostSection(int index) { _host.ShowSection(index); UpdateWrapWidths(); }
+        protected void ShowHostSection(int index) { _host.ShowSection(index); UpdateWrapWidths(); StretchFillers(); }
+
+        // ── A control that takes the height left over ────────────────────
+        // A section is as tall as its content, so on a taller window the room below it stays empty. One control of a section (a preview, a
+        // list) can take that room: it is made taller by what is left, and never less tall than it was made.
+
+        private readonly List<(Control Section, Control Filler, int MinHeight)> _fillers = new List<(Control, Control, int)>();     // MinHeight in design pixels
+        private bool _stretching, _stretchPending;
+
+        /// <summary>Lets <paramref name="filler"/> take the height the window leaves under <paramref name="section"/>; its height now is the smallest it gets.</summary>
+        protected void FillRest(TableLayoutPanel section, Control filler)
+        {
+            _fillers.Add((section, filler, filler.Height));
+            // Text in the section that wraps differently, or an error line that appears. The section can still be in the middle of its layout
+            // then (its height is not final), so it is looked at once more when that is done.
+            section.SizeChanged += (s, e) =>
+            {
+                if (_stretching) return;
+                StretchFillers();
+                if (_stretchPending || !IsHandleCreated) return;
+                _stretchPending = true;
+                BeginInvoke((Action)(() => { _stretchPending = false; StretchFillers(); }));
+            };
+        }
+
+        private void SetFillerHeight(Control filler, int height)
+        {
+            if (filler.MinimumSize.Height == height && filler.Height == height) return;
+            filler.MinimumSize = new Size(filler.MinimumSize.Width, height);
+            filler.Height = height;
+        }
+
+        private int FillerMinimum(int designHeight) => (int)Math.Round(designHeight * DeviceDpi / 96.0);
+
+        private void StretchFillers()
+        {
+            if (_stretching || _host == null || !_host.IsHandleCreated) return;
+            _stretching = true;
+            try
+            {
+                foreach (var (section, filler, min) in _fillers)
+                    if (section.Visible)
+                        SetFillerHeight(filler, Math.Max(FillerMinimum(min), filler.Height + _host.ClientSize.Height - section.Height));
+            }
+            finally { _stretching = false; }
+        }
 
         // ── Text that wraps at the width the window allows ───────────────
         // A label, check box or radio button added with Wrap() is never wider than what is left of the window to its right, so a long text
@@ -797,6 +842,17 @@ namespace OnScreenKeyboard
         internal Size MeasureContent(int? maxWidth = null)
         {
             if (_sizingRoot == null) return ClientSize;
+            // Measured with the fillers at their smallest height: a window made taller by hand is not what the content wants.
+            if (_fillers.Count > 0 && !_stretching)
+            {
+                _stretching = true;
+                try
+                {
+                    foreach (var (_, filler, min) in _fillers) SetFillerHeight(filler, FillerMinimum(min));
+                    return MeasureContent(maxWidth);
+                }
+                finally { _stretching = false; StretchFillers(); }
+            }
             int w = maxWidth ?? (int)Math.Round(ContentMaxWidth * DeviceDpi / 96.0);
 
             // A TableLayoutPanel ignores the content of a percent-sized row when asked for its

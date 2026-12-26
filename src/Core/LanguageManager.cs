@@ -648,7 +648,7 @@ namespace OnScreenKeyboard
             ["wiz: Sample keys"]                = "Sample keys",
             ["wiz: Summary"]                    = "Summary",
             ["wiz: Browse"]                     = "Browse",
-            ["wiz: paste size"]                 = "{0} rows, {1} keys wide (a settings column is added)",
+            ["wiz: paste size"]                 = "{0} rows, {1} columns (the settings button is at the end of the first row)",
             ["wiz: paste nothing"]              = "No keys yet",
             ["wiz: sum copy"]                   = "Keys: copied from {0}",
             ["wiz: sum window"]                 = "Window: always on top, title bar shown",
@@ -662,7 +662,7 @@ namespace OnScreenKeyboard
             ["wiz: err bad folder"]             = "The selected folder does not exist.",
             // Validation results
             // Summary
-            ["wiz: sum rows cols"]              = "Grid: {0} rows × {1} columns (last column reserved for the settings button)",
+            ["wiz: sum rows cols"]              = "Grid: {0} rows × {1} columns (the settings button is at the end of the first row)",
             ["wiz: sum theme"]                  = "Theme: {0}",
             ["wiz: sum language"]               = "Language: {0}",
         };

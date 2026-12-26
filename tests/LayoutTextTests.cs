@@ -98,7 +98,13 @@ namespace OnScreenKeyboard
             {
                 var g = TextGrid("a b\nc");
                 Assert(g.Cols == 3 && g.Rows == 2 && g.IsValid() && TextCell(g, 0, 2).Props.Label == "" && TextCell(g, 1, 1).Props.Label == "",
-                    "the grid has a settings column and an empty cell where a row is short");
+                    "the grid has a place for the settings button and an empty cell where a row is short");
+                var free = TextGrid("a b\nc d e");
+                Assert(free.Cols == 3 && free.IsValid() && TextCell(free, 0, 2).Props.Label == "" && TextCell(free, 1, 2).Props.Label == "e", "a second row one key longer uses the place under the settings button: no extra column");
+                Assert(TextGrid("a b c\nd e f").Cols == 4 && TextGrid("a b*2\nc d e").Cols == 4 && TextGrid("a b\nc d*4").Cols == 5, "…a first row as long as the longest gets one more column; sizes count too");
+                var tallFirst = TextGrid("a b*1x2\nc d e");
+                Assert(tallFirst.Cols == 4 && tallFirst.IsValid() && TextCell(tallFirst, 0, 3).Props.Label == "" && TextCell(tallFirst, 1, 3).Props.Label == "e", "…also next to a tall key of the first row");
+                Assert(LayoutText.Export(free) == "a b\nc d e\n", "…and the export of that grid gives the same text");
             }
 
             // ── Export ──

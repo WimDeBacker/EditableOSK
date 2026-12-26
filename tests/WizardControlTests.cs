@@ -52,22 +52,25 @@ namespace OnScreenKeyboard
                 form.CreateControl();
 
                 pv.ShowBlank(4, 8);
-                Assert(pv.GridRows == 4 && pv.GridCols == 8, "blank grid: rows and columns as given (the gear column is extra)");
+                Assert(pv.GridRows == 4 && pv.GridCols == 9, "blank grid: rows and columns as given, plus the column of the gear");
                 Assert(pv.LabelAt(0, 8) == "⚙" && pv.LabelAt(1, 8) == "" && pv.LabelAt(0, 0) == "", "blank grid: only the reserved cell shows the gear");
                 Assert(pv.AccessibleName == Lang.T("wiz: Preview") && pv.AccessibleDescription.Contains("4") && pv.AccessibleDescription.Contains("9"),
                     "the preview describes itself for a screen reader (rows, columns including the gear column)");
 
                 var rows = WizardKeyParser.Parse("q w e\na _ s [Backspace]", false);
                 pv.ShowParsed(rows);
-                Assert(pv.GridRows == 2 && pv.GridCols == 4, "pasted text: the size follows the rows and the longest row");
+                Assert(pv.GridRows == 2 && pv.GridCols == 4, "pasted text: the size follows the rows and the longest row; a shorter first row leaves room for the gear, no column is added");
                 Assert(pv.LabelAt(0, 0) == "q" && pv.LabelAt(0, 2) == "e" && pv.LabelAt(1, 2) == "s", "pasted text: the typed labels are in their keys");
                 Assert(pv.LabelAt(1, 1) == "", "pasted text: _ is a blank key");
                 Assert(pv.LabelAt(1, 3) == rows[1][3].Label && pv.LabelAt(1, 3).Length > 0, "pasted text: a special key shows its symbol");
-                Assert(pv.LabelAt(0, 4) == "⚙", "pasted text: the gear sits in the extra column of the first row");
-                Assert(pv.LabelAt(0, 3) == "", "pasted text: a cell the short first row does not reach is empty");
+                Assert(pv.LabelAt(0, 3) == "⚙", "pasted text: the gear sits at the end of the first row, above the last key of the second");
+                pv.ShowParsed(WizardKeyParser.Parse("q w\na s d f", false));
+                Assert(pv.LabelAt(0, 3) == "⚙" && pv.LabelAt(0, 2) == "" && pv.LabelAt(1, 3) == "f", "pasted text: a cell the short first row does not reach is empty");
+                pv.ShowParsed(WizardKeyParser.Parse("q w e r\na s", false));
+                Assert(pv.GridCols == 5 && pv.LabelAt(0, 4) == "⚙" && pv.LabelAt(0, 3) == "r", "pasted text: only a first row that is itself the longest needs a column for the gear");
 
                 pv.ShowParsed(new List<List<WizardKeyParser.KeySpec>>());
-                Assert(pv.GridRows == 1 && pv.GridCols == 1, "nothing typed: a minimal grid with the gear");
+                Assert(pv.GridRows == 1 && pv.GridCols == 2, "nothing typed: a minimal grid with the gear");
 
                 // A wide grid keeps its key width and scrolls instead of squeezing the text.
                 pv.ShowBlank(3, 40);

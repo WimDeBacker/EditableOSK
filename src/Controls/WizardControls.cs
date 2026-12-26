@@ -114,8 +114,8 @@ namespace OnScreenKeyboard
     // ════════════════════════════════════════════════════════════════════
 
     /// <summary>
-    /// The grid the wizard is about to create: <c>GridRows</c> rows, <c>GridCols</c> columns plus the reserved gear column at
-    /// the top right, with the key labels typed so far. Keys keep a minimum width; a wide grid scrolls sideways instead of
+    /// The grid the wizard is about to create: <c>GridRows</c> rows and <c>GridCols</c> columns, with the gear in the last cell of
+    /// the first row, and with the key labels typed so far. Keys keep a minimum width; a wide grid scrolls sideways instead of
     /// shrinking the text. Drawn in neutral dialog colours (the theme of the new keyboard is chosen on a later page).
     /// </summary>
     internal sealed class WizardGridPreview : ScrollableControl
@@ -132,7 +132,7 @@ namespace OnScreenKeyboard
         /// <summary>The label of the key at (<paramref name="row"/>, <paramref name="col"/>) as drawn; "" for a blank key, "⚙" for the gear.</summary>
         public string LabelAt(int row, int col)
         {
-            if (row == 0 && col == GridCols) return "⚙";
+            if (row == 0 && col == GridCols - 1) return "⚙";
             return row < _labels.Length && col < _labels[row].Length ? _labels[row][col] ?? "" : "";
         }
 
@@ -144,27 +144,28 @@ namespace OnScreenKeyboard
             AutoScroll     = true;
             Font           = Fluent.FontLabel;
             AccessibleRole = AccessibleRole.Table;
-            // A table row takes the control's own height (not its preferred size), so the height is fixed here: always the same room, whatever the grid.
+            // A table row takes the control's own height (not its preferred size), so the smallest height is set here; the wizard makes the
+            // preview taller when the window leaves room (FluentDialogBase.FillRest).
             MinimumSize    = new Size(0, VisibleRows * KeyHeight + 2 + SystemInformation.HorizontalScrollBarHeight);
             Height         = MinimumSize.Height;
-            Refill(1, 1, null);
+            Refill(1, 2, null);
         }
 
-        /// <summary>Shows a blank grid of the given size (the gear column is added).</summary>
-        public void ShowBlank(int rows, int cols) => Refill(rows, cols, null);
+        /// <summary>Shows a blank grid of <paramref name="cols"/> columns and the column that is added for the gear.</summary>
+        public void ShowBlank(int rows, int cols) => Refill(rows, cols + 1, null);
 
         /// <summary>Shows the keys parsed from the pasted text; the size follows the longest row.</summary>
         internal void ShowParsed(List<List<WizardKeyParser.KeySpec>> rows, bool dutch = false, string language = null)
         {
-            if (rows == null || rows.Count == 0) { Refill(1, 1, null); return; }
+            if (rows == null || rows.Count == 0) { Refill(1, 2, null); return; }
             // The same placement as the keyboard that will be made (wide and tall keys, word-prediction keys): a wide key shows its label in
             // its first cell; the cells it covers stay empty.
             var grid = LayoutText.BuildGrid(rows, dutch, language);
-            int cols = Math.Max(1, grid.Cols - 1);
+            int cols = grid.Cols;
             var labels = new string[grid.Rows][];
             for (int r = 0; r < grid.Rows; r++) labels[r] = new string[cols];
             foreach (var cell in grid.Cells)
-                if (cell.Col < cols) labels[cell.Row][cell.Col] = cell.Props.Label ?? "";
+                labels[cell.Row][cell.Col] = cell.Props.Label ?? "";
             Refill(grid.Rows, cols, labels);
         }
 
@@ -173,13 +174,13 @@ namespace OnScreenKeyboard
             GridRows = Math.Max(1, rows); GridCols = Math.Max(1, cols);
             _labels  = labels ?? new string[0][];
             AccessibleName        = Lang.T("wiz: Preview");
-            AccessibleDescription = string.Format(Lang.T("wiz: preview description"), GridRows, GridCols + 1);
-            AutoScrollMinSize = new Size((GridCols + 1) * MinKeyWidth + 2, GridRows * KeyHeight + 2);
+            AccessibleDescription = string.Format(Lang.T("wiz: preview description"), GridRows, GridCols);
+            AutoScrollMinSize = new Size(GridCols * MinKeyWidth + 2, GridRows * KeyHeight + 2);
             Invalidate();
         }
 
         public override Size GetPreferredSize(Size proposedSize) =>
-            new Size(proposedSize.Width > 0 ? proposedSize.Width : (GridCols + 1) * MinKeyWidth + 2,
+            new Size(proposedSize.Width > 0 ? proposedSize.Width : GridCols * MinKeyWidth + 2,
                      VisibleRows * KeyHeight + 2 + SystemInformation.HorizontalScrollBarHeight);
 
         protected override void OnGotFocus(EventArgs e)  { base.OnGotFocus(e);  Invalidate(); }
@@ -215,7 +216,7 @@ namespace OnScreenKeyboard
             Color text     = hc ? SystemColors.ControlText : dark ? Fluent.DialogDarkText : Fluent.TextPrimary;
             g.Clear(Parent?.BackColor ?? Fluent.BgPage);
 
-            int cols = GridCols + 1;
+            int cols = GridCols;
             int keyW = Math.Max(MinKeyWidth, (ClientSize.Width - 2) / cols);
             var origin = AutoScrollPosition;
             for (int r = 0; r < GridRows; r++)

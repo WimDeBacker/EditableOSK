@@ -373,6 +373,14 @@ namespace OnScreenKeyboard
                         w.PerformLayout();
                         Save(w, Path.Combine(outDir, $"wizard_{i + 1}_{theme}_{tag}.png"));
                     }
+                    // The two pages with a preview in a taller window: the preview takes the room.
+                    w.ClientSize = new Size(w.ClientSize.Width, w.ClientSize.Height + 160);
+                    foreach (int i in new[] { 1, 2 })
+                    {
+                        w.ShowSectionForGuard(i);
+                        Application.DoEvents();
+                        Save(w, Path.Combine(outDir, $"wizard_{i + 1}_tall_{theme}_{tag}.png"));
+                    }
                 }
             }
             finally { ToolbarButton.IsLightTheme = wasLight; }

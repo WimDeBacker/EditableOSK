@@ -23,15 +23,16 @@ namespace OnScreenKeyboard
         // ── Text → grid ───────────────────────────────────────────────────
 
         /// <summary>
-        /// Places the keys: left to right in each row, skipping the cells a key from a row above (a tall key) already covers. The grid gets one
-        /// extra column at the right for the settings (gear) button, and a blank cell wherever no key is.
+        /// Places the keys: left to right in each row, skipping the cells a key from a row above (a tall key) already covers. The settings
+        /// (gear) button gets the last cell of the first row: the grid is as wide as its longest row, and one column wider only when the first
+        /// row is itself that long. A blank cell comes wherever no key is.
         /// </summary>
         internal static GridLayout BuildGrid(List<List<WizardKeyParser.KeySpec>> rows, bool dutch, string language = null)
         {
             string wordLabel = WordKeyLabel(language ?? (dutch ? "nl" : "en"));
             var occupied = new HashSet<(int, int)>();
             var placed = new List<(int R, int C, int RS, int CS, WizardKeyParser.KeySpec K)>();
-            int maxCol = 0, maxRow = Math.Max(1, rows.Count);
+            int maxCol = 0, firstRowEnd = 0, maxRow = Math.Max(1, rows.Count);
             for (int r = 0; r < rows.Count; r++)
             {
                 int c = 0;
@@ -50,9 +51,10 @@ namespace OnScreenKeyboard
                     placed.Add((r, c, rs, cs, k));
                     maxCol = Math.Max(maxCol, c + cs); maxRow = Math.Max(maxRow, r + rs);
                     c += cs;
+                    if (r == 0) firstRowEnd = c;
                 }
             }
-            int totalCols = maxCol + 1;                       // the last column of the first row is for the settings button
+            int totalCols = Math.Max(maxCol, firstRowEnd + 1);       // the last cell of the first row is for the settings button; the rows below may use that column
             var layout = new GridLayout(maxRow, totalCols);
             layout.Cells.Add(new GridCell(0, totalCols - 1, new KeyProps("", "")));
             occupied.Add((0, totalCols - 1));

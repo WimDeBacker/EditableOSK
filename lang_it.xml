@@ -505,7 +505,7 @@
   <String key="wiz: Sample keys"                 value="Tasti di esempio" />
   <String key="wiz: Summary"                     value="Riepilogo" />
   <String key="wiz: Browse"                      value="Sfoglia" />
-  <String key="wiz: paste size"                  value="{0} righe, {1} tasti di larghezza (viene aggiunta una colonna per le impostazioni)" />
+  <String key="wiz: paste size"                  value="{0} righe, {1} colonne (il pulsante delle impostazioni è alla fine della prima riga)" />
   <String key="wiz: paste nothing"               value="Ancora nessun tasto" />
   <String key="wiz: sum copy"                    value="Tasti: copiati da {0}" />
   <String key="wiz: sum window"                  value="Finestra: sempre in primo piano, barra del titolo visibile" />
@@ -517,7 +517,7 @@
   <String key="wiz: err no theme file"           value="Selezionare il file di layout da cui copiare il tema." />
   <String key="wiz: err no name"                 value="Inserire un nome di file." />
   <String key="wiz: err bad folder"              value="La cartella selezionata non esiste." />
-  <String key="wiz: sum rows cols"               value="Griglia: {0} righe × {1} colonne (ultima colonna riservata al pulsante delle impostazioni)" />
+  <String key="wiz: sum rows cols"               value="Griglia: {0} righe × {1} colonne (il pulsante delle impostazioni è alla fine della prima riga)" />
   <String key="wiz: sum theme"                   value="Tema: {0}" />
   <String key="wiz: sum language"                value="Lingua: {0}" />
   <String key="wp: Word prediction"              value="Previsione delle parole" />

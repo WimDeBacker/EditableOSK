@@ -112,7 +112,7 @@ namespace OnScreenKeyboard
         private FluentButton      _btnKeyHelp;
         private TextBox           _txtPaste;
         private WizardGridPreview _previewBlank, _previewPaste;
-        private int _gridRows = 4, _gridCols = 8;
+        private int _gridRows = 4, _gridCols = 9;       // with the column of the settings button
 
         // Page 3: theme
         private TouchTile[]      _tiles;
@@ -304,6 +304,7 @@ namespace OnScreenKeyboard
             _stpCols.ValueChanged += (s, e) => RefreshGrid();
             _previewBlank = new WizardGridPreview { Dock = DockStyle.Fill };
             AddWideRow(blank, MakeGroup(() => Lang.T("wiz: Preview"), _previewBlank));
+            FillRest(blank, _previewBlank);
 
             // Paste: the hint, the box, the size that follows from it, and the preview with the labels.
             PageTitle(paste, () => Lang.T("wiz: p2 title"), () => Lang.T("wiz: p2 sub paste"));
@@ -342,6 +343,7 @@ namespace OnScreenKeyboard
             _txtPaste.TextChanged += (s, e) => { _lblPasteErr.Text = ""; RefreshGrid(); };
             _previewPaste = new WizardGridPreview { Dock = DockStyle.Fill };
             AddWideRow(paste, MakeGroup(() => Lang.T("wiz: Preview"), _previewPaste));
+            FillRest(paste, _previewPaste);
 
             // Copy: one line.
             PageTitle(copy, () => Lang.T("wiz: p2 title"), () => Lang.T("wiz: p2 sub copy"));
@@ -359,7 +361,7 @@ namespace OnScreenKeyboard
             var rows = WizardKeyParser.Parse(_txtPaste.Text, IsDutch());
             if (rows.Count == 0) return Lang.T("wiz: paste nothing");
             var grid = LayoutText.BuildGrid(rows, IsDutch(), LanguageCode());
-            return string.Format(Lang.T("wiz: paste size"), grid.Rows, grid.Cols - 1);
+            return string.Format(Lang.T("wiz: paste size"), grid.Rows, grid.Cols);
         }
 
         /// <summary>Redraws the previews and the texts that depend on what was typed; remembers the size the summary reports.</summary>
@@ -371,7 +373,7 @@ namespace OnScreenKeyboard
             _lblPasteSize.Text = PasteSizeText();
             _lblCopyInfo.Text  = CopyInfoText();
             if (_rbPaste.Checked) { _gridRows = _previewPaste.GridRows; _gridCols = _previewPaste.GridCols; }
-            else                  { _gridRows = (int)_stpRows.Value;    _gridCols = (int)_stpCols.Value; }
+            else                  { _gridRows = (int)_stpRows.Value;    _gridCols = _previewBlank.GridCols; }
         }
 
         // ── Page 3: theme ────────────────────────────────────────────────
@@ -538,7 +540,7 @@ namespace OnScreenKeyboard
             if (_sumLines == null) return;
             _sumLines[0].Text = _rbCopy.Checked
                 ? string.Format(Lang.T("wiz: sum copy"), Path.GetFileName(_txtCopyFile.Text))
-                : string.Format(Lang.T("wiz: sum rows cols"), _gridRows, _gridCols + 1);
+                : string.Format(Lang.T("wiz: sum rows cols"), _gridRows, _gridCols);
             _sumLines[1].Text = string.Format(Lang.T("wiz: sum theme"),    ThemeDisplayName());
             _sumLines[2].Text = string.Format(Lang.T("wiz: sum language"), LanguageCode());
             _sumLines[3].Text = Lang.T("wiz: sum window");

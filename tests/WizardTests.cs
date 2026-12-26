@@ -307,22 +307,40 @@ namespace OnScreenKeyboard
                     var pv    = Priv<WizardGridPreview>(w, "_previewPaste");
                     WizCall<object>(w, "Navigate", 1);
                     Assert(w.CurrentSection == 1, "blank start: page 2 is the grid-size section");
-                    Assert(blank.GridRows == 4 && blank.GridCols == 8, "blank: the preview shows 4 x 8 (plus the gear column)");
+                    Assert(blank.GridRows == 4 && blank.GridCols == 9, "blank: the preview shows 4 x 8 plus the gear column");
                     Priv<TouchStepper>(w, "_stpRows").Value = 6;
                     Priv<TouchStepper>(w, "_stpCols").Value = 10;
-                    Assert(blank.GridRows == 6 && blank.GridCols == 10, "blank: the steppers resize the preview");
+                    Assert(blank.GridRows == 6 && blank.GridCols == 11, "blank: the steppers resize the preview");
 
                     WizCall<object>(w, "Navigate", -1);
                     Priv<TouchRadioButton>(w, "_rbPaste").Checked = true;
                     WizCall<object>(w, "Navigate", 1);
                     Assert(w.CurrentSection == 2, "paste start: page 2 is the key-label section (no steppers: the keys decide the size)");
                     WizSet(w, "_txtPaste", "q w e\na s");
-                    Assert(pv.GridRows == 2 && pv.GridCols == 3 && pv.LabelAt(0, 1) == "w" && pv.LabelAt(1, 1) == "s",
+                    Assert(pv.GridRows == 2 && pv.GridCols == 4 && pv.LabelAt(0, 1) == "w" && pv.LabelAt(1, 1) == "s",
                         "paste: the labels typed so far show in the preview at once");
-                    Assert(Priv<Label>(w, "_lblPasteSize").Text.Contains("2") && Priv<Label>(w, "_lblPasteSize").Text.Contains("3"),
+                    Assert(Priv<Label>(w, "_lblPasteSize").Text.Contains("2") && Priv<Label>(w, "_lblPasteSize").Text.Contains("4"),
                         "paste: the size is shown as text");
                     WizSet(w, "_txtPaste", "q w e\na s\nz");
                     Assert(pv.GridRows == 3, "paste: another line adds a row");
+
+                    // ── The preview takes the height the window leaves ────
+                    int Room(Control c) { Application.DoEvents(); var host = c.Parent; while (!(host is SectionHost)) host = host.Parent; Control sec = c; while (sec.Parent != host) sec = sec.Parent; return host.ClientSize.Height - sec.Height; }
+                    Application.DoEvents();
+                    int before = pv.Height, wants = w.MeasureContent(w.ClientSize.Width).Height;
+                    w.ClientSize = new Size(w.ClientSize.Width, w.ClientSize.Height + 150);
+                    Assert(Room(pv) == 0 && pv.Height > before, $"a taller window makes the preview taller, down to the bottom ({before} → {pv.Height}, left over {Room(pv)})");
+                    Assert(w.MeasureContent(w.ClientSize.Width).Height == wants && Room(pv) == 0, "…and the size the content asks for stays the same");
+                    Priv<Label>(w, "_lblPasteErr").Text = string.Join(" ", Enumerable.Repeat("a long message", 30));
+                    Assert(Room(pv) == 0, "…a text above it that takes more lines takes them from the preview");
+                    Priv<Label>(w, "_lblPasteErr").Text = "";
+                    Assert(Room(pv) == 0, $"…and gives them back (left over {Room(pv)})");
+                    int tallest = pv.Height;
+                    w.ClientSize = new Size(w.ClientSize.Width, 320);
+                    Application.DoEvents();
+                    Assert(pv.Height >= WizardGridPreview.VisibleRows * WizardGridPreview.KeyHeight && pv.Height < tallest, "a low window: the preview keeps its smallest height and the page scrolls");
+                    w.ClientSize = new Size(w.ClientSize.Width, wants + 100);
+                    Assert(Room(pv) == 0, "…and it grows again with the window");
 
                     WizCall<object>(w, "Navigate", -1);
                     Priv<TouchRadioButton>(w, "_rbBlank").Checked = true;
