@@ -84,6 +84,7 @@ namespace OnScreenKeyboard
             Step(T_ErrorLog);
             Step(T_LearnedImport);
             Step(T_LearnedWords);
+            Step(T_PasswordField);
             Step(T_KeyboardsFolder);
             Step(T_ReadyMadeCopy);
             Step(T_PersonalSettings);
@@ -5093,8 +5094,13 @@ namespace OnScreenKeyboard
                         cur = ActiveLeaf(d);
                         if (cur == null || visited.Contains(cur)) break;
                         visited.Add(cur);
-                        if (cur is TouchTextBox tb && tb.Parent is TouchStepper && tb.Text.Length > 0)
-                            Assert(tb.SelectionLength == tb.Text.Length, $"Tab reach {name} section {i + 1}: the value of \"{tb.AccessibleName}\" is selected when Tab arrives");
+                        // The value is selected when the box gets the focus of Windows, which only the active window of the screen has.
+                        bool Active() => GetForegroundWindow() == d.Handle && cur.Focused;
+                        if (cur is TouchTextBox && cur.Parent is TouchStepper && !Active()) TakeForeground(d);
+                        if (cur is TouchTextBox lostBox && cur.Parent is TouchStepper && !Active())
+                            Console.WriteLine($"  (selection of \"{lostBox.AccessibleName}\" not tested: another window keeps the focus)");
+                        else if (cur is TouchTextBox tb && tb.Parent is TouchStepper && tb.Text.Length > 0)
+                            Assert(tb.SelectionLength == tb.Text.Length, $"Tab reach {name} section {i + 1}: the value of \"{tb.AccessibleName}\" is selected when Tab arrives (focus {tb.Focused}, mouse buttons {Control.MouseButtons}: a press on the mouse during the test keeps the value from being selected)");
                     }
                     var missed = new List<string>();
                     void Walk(Control c)

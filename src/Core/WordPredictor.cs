@@ -256,6 +256,42 @@ namespace OnScreenKeyboard
         /// <summary>The person's choice (<see cref="UserSettings.SpaceAfterPrediction"/>): a space follows a word chosen from the prediction keys. Independent of <see cref="AutoTypography"/>.</summary>
         internal bool SpaceAfterPrediction { get; set; } = true;
 
+        // ── Password fields (todo Priority 16) ────────────────────────
+
+        // Signs that are not part of ordinary words. A piece of text with one of these or a digit in it is not learned: it may be a password in
+        // a field Windows did not recognise. Until the next space, Enter or automatic space.
+        private const string OddSigns = "@#$%^&*+=_~|\\<>";
+        private bool _oddText;
+
+        // The last key in the password field was Enter: what comes next is a new line, as after any Enter.
+        private bool _enterInPassword;
+
+        /// <summary>What is known of the field the person types in (<see cref="SetField"/>).</summary>
+        internal FieldKind Field { get; private set; } = FieldKind.Normal;
+
+        /// <summary>The person types a password: nothing is learned, suggested or corrected.</summary>
+        internal bool InPassword => Field == FieldKind.Password;
+
+        /// <summary>
+        /// The field the person types in is another one, or more is known of it. Words are learned only in a field known to be an ordinary one.
+        /// A password field forgets what was being typed on the way in and on the way out: the first letters may have come before the answer.
+        /// </summary>
+        internal void SetField(FieldKind kind)
+        {
+            if (kind == Field || (kind == FieldKind.Pending && InPassword)) return;      // stays a password field until it is known not to be
+            bool was = InPassword;
+            Field = kind;
+            if (InPassword == was) return;
+
+            _wordBuffer = ""; _lastCompletedWord = ""; _token = ""; _autoSpaceMark = '\0'; _autoSpaceToken = "";
+            _lastActionWasPrediction = false; _justOpened = false; _typedSpace = false; _frenchPending = false; _particlePending = false;
+            _sentenceJustBegan = false; _fixLoneI = false; _ellipsisRun = false; _pointRun = 0; _oddText = false;
+            CancelSentenceStart();
+            if (was && _enterInPassword) { _atLineStart = true; SetSentenceStart(); }
+            _enterInPassword = false;
+            RefreshPredictions();
+        }
+
         // ── Read-only state ───────────────────────────────────────────
 
         /// <summary>Current prediction words, indexed by slot number.</summary>
@@ -329,7 +365,7 @@ namespace OnScreenKeyboard
         {
             _atLineStart = true;
             _token = "";
-            SetSentenceStart();
+            if (!InPassword) SetSentenceStart();
             RefreshPredictions();
         }
 
@@ -360,6 +396,7 @@ namespace OnScreenKeyboard
         public void OnKeySent(string send, bool shifted)
         {
             if (string.IsNullOrEmpty(send)) return;
+            if (InPassword) { _enterInPassword = send == "{ENTER}"; return; }
 
             // What was true before this key lasts for this key only.
             _autoSpaceMark = '\0'; _autoSpaceToken = ""; _autoSpaceLoneI = false; _autoSpaceFrench = false;
@@ -393,6 +430,7 @@ namespace OnScreenKeyboard
                     // pressed punctuation, finish that word first.
                     bool hadWord = _wordBuffer.Length > 0;
                     bool madeI = _fixLoneI && _wordBuffer == "i";
+                    if (OddSigns.IndexOf(c) >= 0) _oddText = true;
                     FinishTypedWord();
 
                     // An opening character (« „ “ ‘ ¿ ¡ ( [ {): the word follows without a space, and it neither ends nor starts a sentence.
@@ -443,7 +481,10 @@ namespace OnScreenKeyboard
                                     (c == '.' || c == '!' || c == '?' ||
                                      c == ',' || c == ';' || c == ':' || c == '…');
                     if (addSpace)
+                    {
                         InjectSend?.Invoke(" ");
+                        _oddText = false;
+                    }
 
                     // A point after a known abbreviation ("bv.", "o.a.") or the second and later point of an ellipsis does not end the sentence.
                     bool abbreviation = c == '.' && Rules.IsAbbreviation(tokenAtMark + ".");
@@ -481,6 +522,7 @@ namespace OnScreenKeyboard
                     if (_lastActionWasPrediction) _token = "";      // after a chosen suggestion and its space a new token begins
                     _lastActionWasPrediction = false;
                     _token += c;
+                    _oddText = true;
                     return;
                 }
 
@@ -560,6 +602,7 @@ namespace OnScreenKeyboard
                 bool particle = _particlePending && LanguageRules.IsDutchParticle(_wordBuffer);
                 _particlePending = false;
                 FinishTypedWord();
+                _oddText = false;
 
                 // Dutch ’s ’t ’k ’n ’m at the start of a sentence: the next word is the first word, with the capital.
                 if (particle) { SetSentenceStart(); RefreshPredictions(); return; }
@@ -581,6 +624,7 @@ namespace OnScreenKeyboard
                 _particlePending = false;
                 _token = "";
                 FinishTypedWord();
+                _oddText = false;
                 _atLineStart = true;
                 SetSentenceStart(); // treat each new line as a new sentence
                 RefreshPredictions();
@@ -671,6 +715,7 @@ namespace OnScreenKeyboard
             // Record the chosen word as the last completed word for next-word
             // prediction, then reset all sentence-start and shift flags because
             // the prediction click itself is a neutral, mid-sentence action.
+            _oddText = false;
             CompleteWord(toSend);
             _token                   = toSend;          // a point typed next is looked at with this word (an abbreviation chosen from the list)
             _autoSpaceMark           = '\0';
@@ -708,6 +753,7 @@ namespace OnScreenKeyboard
         /// </param>
         public void SetNextWordUpper(bool value)
         {
+            if (InPassword) return;
             _nextWordUpper   = value;
             _atSentenceStart = false;  // manual Shift is never a true sentence start
             RefreshPredictions();
@@ -784,6 +830,7 @@ namespace OnScreenKeyboard
         /// </summary>
         public KeyPrep PrepareKey(string sent, string unshifted = null)
         {
+            if (InPassword) return KeyPrep.None;
             var d = Evaluate(sent);
             bool unlatch = false;
             if (!d.Matched && _shiftLatched && unshifted != null && unshifted != sent)
@@ -880,9 +927,10 @@ namespace OnScreenKeyboard
             string forLearning = (_pendingWordIsSentenceStart && word.Length > 0)
                 ? char.ToLower(word[0]) + word.Substring(1)
                 : word;
-            WordDatabase.RecordWord(_lastCompletedWord, forLearning);
+            bool learn = Field == FieldKind.Normal && !_oddText;
+            if (learn) WordDatabase.RecordWord(_lastCompletedWord, forLearning);
 
-            _lastCompletedWord = word;
+            _lastCompletedWord = _oddText ? "" : word;
             _wordBuffer        = "";
         }
 
@@ -899,6 +947,13 @@ namespace OnScreenKeyboard
         /// </param>
         private void RefreshPredictions(bool shiftActive = false)
         {
+            if (InPassword)
+            {
+                Array.Fill(_predictions, "");
+                PredictionsChanged?.Invoke();
+                return;
+            }
+
             // If no word list has been loaded yet there is nothing to predict.
             if (!WordDatabase.IsLoaded) return;
 

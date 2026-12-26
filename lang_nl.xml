@@ -527,7 +527,8 @@
   <!-- Word prediction database UI -->
   <String key="wp: Word prediction"      value="Woordvoorspelling" />
   <String key="wp: Remember typed words" value="Getypte woorden onthouden" />
-  <String key="wp: tip remember"         value="Onthoud de woorden en woordparen die je typt, zodat vaak gebruikte woorden sneller worden voorgesteld. Op elk moment uit te zetten voor privacy." />
+  <String key="wp: tip remember"         value="Onthoud de woorden en woordparen die je typt, zodat vaak gebruikte woorden sneller worden voorgesteld. In een wachtwoordveld wordt niets geleerd, als Windows het als zodanig herkent. Op elk moment uit te zetten voor privacy." />
+  <String key="wp: password field"       value="Wachtwoord" />
   <String key="wp: learning on"          value="onthoudt woorden" />
   <String key="wp: learning off"         value="onthoudt geen woorden" />
   <String key="wp: Database"             value="Woordenlijst" />

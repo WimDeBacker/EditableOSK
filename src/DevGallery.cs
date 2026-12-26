@@ -292,6 +292,21 @@ namespace OnScreenKeyboard
                     Save(f, Path.Combine(outDir, $"toolbar_{width}_{tag}.png"));
                     f.Close();
                 }
+                // In a password field: the lock on the first prediction key, or on the gear button of a keyboard without such keys.
+                foreach (var (name, source, width) in new[] { ("words", "azerty.kbl", 1050), ("words", "azerty.kbl", 485), ("gear", "math.kbl", 700) })
+                {
+                    string file = Path.Combine(work, $"p{width}.kbl");
+                    var theme = new VisualTheme(); var meta = new LayoutMeta();
+                    var layout = SettingsManager.LoadSettings(theme, new WindowState(), meta, Path.Combine(AppDomain.CurrentDomain.BaseDirectory, source));
+                    SettingsManager.SaveSettings(layout, theme, new WindowState { WindowWidth = width, WindowHeight = 300 }, meta, file);
+                    using var f = new KeyboardForm(file);
+                    Lang.Load(savedLang);
+                    Show(f);
+                    typeof(KeyboardForm).GetMethod("TakeField", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(f, new object[] { FieldKind.Password });
+                    Application.DoEvents();
+                    Save(f, Path.Combine(outDir, $"password_{name}_{width}_{tag}.png"));
+                    f.Close();
+                }
             }
             finally
             {

@@ -522,7 +522,8 @@
   <String key="wiz: sum language"                value="Langue : {0}" />
   <String key="wp: Word prediction"              value="Prédiction de mots" />
   <String key="wp: Remember typed words"         value="Mémoriser les mots saisis" />
-  <String key="wp: tip remember"                 value="Apprend les mots et les paires de mots que vous saisissez, afin que les mots fréquents soient proposés plus tôt. Désactivable à tout moment pour préserver la confidentialité." />
+  <String key="wp: tip remember"                 value="Apprend les mots et les paires de mots que vous saisissez, afin que les mots fréquents soient proposés plus tôt. Rien n’est appris dans un champ de mot de passe, si Windows le reconnaît. Désactivable à tout moment pour préserver la confidentialité." />
+  <String key="wp: password field"               value="Mot de passe" />
   <String key="wp: learning on"                  value="mémorise les mots" />
   <String key="wp: learning off"                 value="ne mémorise pas les mots" />
   <String key="wp: Database"                     value="Liste de mots" />

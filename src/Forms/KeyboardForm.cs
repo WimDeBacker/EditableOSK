@@ -297,6 +297,66 @@ namespace OnScreenKeyboard
                 WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
         }
 
+        // ── Password fields (todo Priority 16) ────────────────────────
+
+        private FocusedFieldWatcher _fieldWatcher;
+
+        private void StartFieldWatcher()
+        {
+            if (_fieldWatcher != null || SendKeysHelper.TestMode || WordDatabaseDisabledForTest) return;      // not in the tests and the gallery
+            _fieldWatcher = new FocusedFieldWatcher(kind =>
+            {
+                try { if (IsHandleCreated && !IsDisposed) BeginInvoke((Action)(() => TakeField(kind))); } catch (InvalidOperationException) { }
+            });
+            _predictor.SetField(FieldKind.Pending);               // nothing is learned before the first answer
+            _fieldWatcher.Start();
+        }
+
+        private void TakeField(FieldKind kind)
+        {
+            bool was = _predictor.InPassword;
+            _predictor.SetField(kind);
+            if (_predictor.InPassword != was) PasswordLockButton()?.Invalidate();      // the emptied prediction keys follow from PredictionsChanged
+        }
+
+        /// <summary>Where the lock of a password field is shown: the first prediction key, which is empty then, or else the gear button.</summary>
+        private Button PasswordLockButton()
+        {
+            var cell = _layout.Cells
+                .Where(c => c.Props.Send != null && c.Props.Send.StartsWith("wp:", StringComparison.Ordinal) && int.TryParse(c.Props.Send.Substring(3), out _)
+                            && _buttons.TryGetValue(c, out var b) && b.Visible)
+                .OrderBy(c => int.Parse(c.Props.Send.Substring(3))).FirstOrDefault();
+            return cell != null ? _buttons[cell] : _gearBtn;
+        }
+
+        /// <summary>The lock: with the word on a prediction key when there is room, small in the corner of the gear button.</summary>
+        private void DrawPasswordLock(Graphics g, Button btn, Color color)
+        {
+            bool gear = ReferenceEquals(btn, _gearBtn);
+            float h = gear ? Math.Max(12f, btn.Height * 0.34f) : Math.Clamp(btn.Height * 0.45f, 12f, 40f), w = h * 0.8f;
+            const int gap = 6;
+            const TextFormatFlags flags = TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding;
+            string word = Lang.T("wp: password field");
+            int textW = gear ? 0 : TextRenderer.MeasureText(g, word, btn.Font, new Size(int.MaxValue, int.MaxValue), flags).Width;
+            bool withWord = !gear && w + gap + textW + 8 <= btn.Width;
+            float x = gear ? btn.Width - w - 3 : (btn.Width - w - (withWord ? gap + textW : 0)) / 2f;
+            float y = gear ? btn.Height - h - 3 : (btn.Height - h) / 2f;
+
+            var state = g.Save();
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            if (gear) using (var back = new SolidBrush(btn.BackColor)) g.FillRectangle(back, x - 2, y - 2, w + 4, h + 4);      // free of the gear
+            using (var pen = new Pen(color, Math.Max(1.5f, h * 0.11f)))
+            {
+                float bow = w * 0.58f, left = x + (w - bow) / 2, top = y + pen.Width / 2;
+                g.DrawArc(pen, left, top, bow, bow, 180, 180);
+                g.DrawLine(pen, left, top + bow / 2, left, y + h * 0.5f);
+                g.DrawLine(pen, left + bow, top + bow / 2, left + bow, y + h * 0.5f);
+            }
+            using (var body = new SolidBrush(color)) g.FillRectangle(body, x, y + h * 0.45f, w, h * 0.55f);
+            g.Restore(state);
+            if (withWord) TextRenderer.DrawText(g, word, btn.Font, new Rectangle((int)(x + w) + gap, 0, textW + 2, btn.Height), color, flags);
+        }
+
         /// <summary>Returns true if the given cell represents a modifier key (Shift, Ctrl, etc.).</summary>
         private bool IsModifier(GridCell cell) =>
             cell != null && KeyLayout.ModifierLabels.Contains(cell.Props.Label);
@@ -446,7 +506,7 @@ namespace OnScreenKeyboard
             };
             SizeChanged += (s, e) => { if (!_inModeTransition) LayoutButtons(); };
             SizeChanged += (s, e) => { if (WindowState == FormWindowState.Minimized) _scanner?.Stop(); };   // see OnSwitch
-            Shown       += (s, e) => { PlaceKeyboard(Size); LayoutButtons(); ForceTopMost(); _gearBtn.BringToFront(); _predictor.OnSentenceStart(); UpdateScanning(); };
+            Shown       += (s, e) => { PlaceKeyboard(Size); LayoutButtons(); ForceTopMost(); _gearBtn.BringToFront(); _predictor.OnSentenceStart(); UpdateScanning(); StartFieldWatcher(); };
             // Not while a dialog is open over it (ShowDialog disables its owner): putting the keyboard at the top of the
             // always-on-top windows then lifts it above that dialog, which opens or stays behind the keyboard.
             Activated   += (s, e) => { if (Enabled) ForceTopMost(); };
@@ -457,6 +517,7 @@ namespace OnScreenKeyboard
                 Lang.LanguageChanged -= onLangChanged;
                 WordDatabase.Loaded  -= OnWordDatabaseLoaded;
                 if (_hookHandle != IntPtr.Zero) { UnhookWinEvent(_hookHandle); _hookHandle = IntPtr.Zero; }
+                _fieldWatcher?.Dispose();
                 _toolTip?.Dispose();
                 _slowTimer?.Stop();  _slowTimer?.Dispose();
                 _dwellTimer?.Stop(); _dwellTimer?.Dispose();
@@ -1896,6 +1957,12 @@ namespace OnScreenKeyboard
                 DrawSelectionRing(e.Graphics, btn.Width, btn.Height, BackColor);      // BackColor: the keyboard's background, as seen between the keys
             }
 
+            if (_predictor.InPassword && _mode == Mode.Normal && ReferenceEquals(PasswordLockButton(), btn) && !ReferenceEquals(btn, _gearBtn))
+            {
+                DrawPasswordLock(e.Graphics, btn, btn.Tag is ValueTuple<string, string, string, Color, bool, int> look ? look.Item4 : StdFontColor);
+                return;
+            }
+
             if (btn.Tag is not (string ml, string sl, string al, Color fc, bool isWP, int typedLen)) return;
 
             // ── Main label ────────────────────────────────────────────
@@ -1986,6 +2053,9 @@ namespace OnScreenKeyboard
                 using var fillBrush = new SolidBrush(Color.FromArgb(90, fc));
                 e.Graphics.FillRectangle(fillBrush, 0, fillY, btn.Width, fillH);
             }
+
+            if (ReferenceEquals(btn, _gearBtn) && _predictor.InPassword && _mode == Mode.Normal && ReferenceEquals(PasswordLockButton(), btn))
+                DrawPasswordLock(e.Graphics, btn, fc);
 
             DrawScanHighlight(e.Graphics, btn);
 
@@ -2472,6 +2542,7 @@ namespace OnScreenKeyboard
             // for punctuation because we already handled it above — suppress it
             // by temporarily clearing the flag via a pre-notify.
             _predictor?.OnKeySent(rawChar, shift || AnyModifier("Caps"));
+            _fieldWatcher?.CheckSoon();                          // for programs that do not report a change of focus
         }
 
         // ── Word prediction methods ──────────────────────────────────
